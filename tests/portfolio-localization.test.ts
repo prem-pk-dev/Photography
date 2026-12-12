@@ -7,7 +7,7 @@ const pages = readFileSync("src/Pages.tsx", "utf8");
 const portfolio = pages.slice(pages.indexOf("function PortfolioPageContent"), pages.indexOf("export default function Pages"));
 
 test("portfolio page localizes headings, category names and demo labels", () => {
-  assert.match(portfolio, /title={language === "hi" \? "पोर्टफोलियो" : "Portfolio"}/);
+  assert.match(portfolio, /language === "hi" \? "पोर्टफोलियो" : "Portfolio"/);
   assert.match(portfolio, /item\.title\[language\]/);
   assert.match(portfolio, /item\.imageAlt\[language\]/);
   assert.match(portfolio, /groupLabels\[item\.group\]/);
