@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Aperture, ArrowLeft, ArrowRight, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X } from "lucide-react";
+import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X } from "lucide-react";
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
@@ -224,6 +224,18 @@ function AdminContentRevisionHistory({ page, onRestored }: {
   </div>;
 }
 
+function studioPreviewUrl(value: string, kind: "hero" | "reel"): string {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) return "";
+    const ext = kind === "hero" ? /\.(jpe?g|png|webp|gif)$/i : /\.(mp4|webm)$/i;
+    if (!ext.test(url.pathname)) return "";
+    if (url.hostname === "media-assets-4sb.pages.dev" && url.pathname.startsWith(kind === "hero" ? "/images/photography/" : "/videos/photography/")) return url.href;
+    if (url.hostname === "raw.githubusercontent.com" && /^\/prem-pk-dev\/PHOTOGRAPHY-MEDIA\/[0-9a-f]{40}\/(site-assets|projects)\//.test(url.pathname)) return url.href;
+  } catch { /* Ignore incomplete input; the save handler performs server validation. */ }
+  return "";
+}
+
 function StudioAssetField({ kind, label, value, onChange, onBusy, disabled }: {
   kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean;
 }) {
@@ -232,6 +244,28 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled }: {
   const [ack, setAck] = useState(false);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
+  const [uploaded, setUploaded] = useState(false);
+  const [localPreview, setLocalPreview] = useState("");
+  useEffect(() => {
+    if (!file) { setLocalPreview(""); return; }
+    const url = URL.createObjectURL(file);
+    setLocalPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  const linkedPreview = studioPreviewUrl(value, kind);
+  const preview = (file ? localPreview : linkedPreview) || "";
+  const [unavailablePreview, setUnavailablePreview] = useState("");
+  const fileTypes = kind === "hero" ? "image/jpeg,image/png,image/webp,image/gif" : "video/mp4,video/webm";
+  const selectFile = (next: File | null) => {
+    setAck(false); setMessage("");
+    if (next && (next.size < 1 || next.size > 20 * 1024 * 1024 || !fileTypes.split(",").includes(next.type))) {
+      setFile(null);
+      if (fileInput.current) fileInput.current.value = "";
+      setMessage(next.size > 20 * 1024 * 1024 ? "Choose a file up to 20 MiB." : "That file format is not supported.");
+      return;
+    }
+    setFile(next);
+  };
   const upload = async () => {
     if (!file || !ack || working || disabled) return;
     if (file.size > 20 * 1024 * 1024) { setMessage("Choose a file up to 20 MiB."); return; }
@@ -248,19 +282,48 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled }: {
         return;
       }
       onChange(data.previewUrl);
+      setUploaded(true);
       setFile(null); setAck(false);
       if (fileInput.current) fileInput.current.value = "";
-      setMessage(data.auditRecorded === false ? "Uploaded to GitHub, but the audit entry could not be recorded. Save the draft to use the linked file." : "Uploaded to GitHub. Save draft, preview, and publish when ready.");
+      setMessage(data.auditRecorded === false ? "Uploaded to GitHub, but the audit entry could not be recorded. Save the draft to use the linked file." : "Uploaded to GitHub. Save the draft to keep this change.");
     } catch { setMessage("Upload did not finish. Check your connection and try again."); }
     finally { setWorking(false); onBusy(false); }
   };
-  return <fieldset className="studio-asset-field" disabled={disabled || working}>
+  return <fieldset className="studio-asset-field media-workbench" disabled={disabled || working}>
     <legend>{label}</legend>
-    <label>Direct media URL<input type="url" maxLength={500} value={value} onChange={e => onChange(e.target.value)} placeholder="Use the default, or paste an approved link" /></label>
-    <label>Upload a new file to GitHub<input ref={fileInput} type="file" accept={kind === "hero" ? "image/jpeg,image/png,image/webp,image/gif" : "video/mp4,video/webm"} onChange={e => { setFile(e.target.files?.[0] ?? null); setAck(false); setMessage(""); }} /></label>
-    {file && <><p className="section-subtitle">{file.name}</p><label className="studio-upload-consent"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I have permission to publish this file in the public PHOTOGRAPHY-MEDIA repository.</label></>}
-    <button type="button" className="button button-outline" disabled={!file || !ack || working || disabled} onClick={() => void upload()}>{working ? "Uploading…" : "Upload to GitHub"}</button>
-    {message && <p className="form-notice" role="status">{message}</p>}
+    <div className="media-workbench-layout">
+      <figure className="media-workbench-preview" aria-label={kind === "hero" ? "Photo preview" : "Video preview"}>
+        {preview && preview !== unavailablePreview ? (kind === "hero" ?
+          <img src={preview} alt="Cover photo preview" onError={() => setUnavailablePreview(preview)} /> :
+          <video src={preview} controls preload={file ? "metadata" : "none"} playsInline aria-label="Reel preview" onError={() => setUnavailablePreview(preview)} />) :
+          <div className="media-preview-empty"><Image size={28} aria-hidden="true" /><span>{preview ? "Preview unavailable" : "Your preview will appear here"}</span></div>}
+        <figcaption>{file ? "Selected file · not uploaded" : uploaded ? "Uploaded to GitHub · not auto-published" : linkedPreview ? "Linked media" : "No replacement selected"}</figcaption>
+      </figure>
+      <div className="media-workbench-controls">
+        <div className="media-workbench-heading">
+          <span className="media-workbench-kicker">GOLDEN FILMS MEDIA</span>
+          <strong>{file ? "Ready to upload" : uploaded ? "File uploaded" : kind === "hero" ? "Choose a cover photo" : "Choose a reel"}</strong>
+          <p>{kind === "hero" ? "JPG, PNG, WebP or GIF" : "MP4 or WebM"} · up to 20 MiB</p>
+        </div>
+        <label className={"media-picker" + (disabled || working ? " is-disabled" : "")}>
+          <UploadCloud size={23} aria-hidden="true" /><span>{file || linkedPreview ? "Choose a different file" : "Choose file"}</span>
+          <input ref={fileInput} type="file" accept={fileTypes} onChange={e => selectFile(e.target.files?.[0] ?? null)} />
+        </label>
+        {file && <><div className="media-picked"><span>{file.name}</span><small>{(file.size / (1024 * 1024)).toFixed(2)} MiB</small>
+          <button type="button" onClick={() => { selectFile(null); if (fileInput.current) fileInput.current.value = ""; }}>Remove</button>
+        </div>
+        <label className="studio-upload-consent"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I have permission to upload this file to the public GitHub repository.</label>
+        <button type="button" className="button button-gold" disabled={!ack || working || disabled} onClick={() => void upload()}>{working ? "Uploading…" : "Upload to GitHub"}</button></>}
+        {message && <p className={"media-feedback" + (uploaded && message.startsWith("Uploaded") ? " is-success" : "")} role="status">
+          {uploaded && message.startsWith("Uploaded") && <CheckCircle2 size={17} aria-hidden="true" />}{message}
+        </p>}
+        <details className="media-link-settings">
+          <summary>Use a direct link</summary>
+          <label>Direct media URL<input type="url" maxLength={500} value={value} onChange={e => { setUploaded(false); setMessage(""); onChange(e.target.value); }} placeholder="Paste an approved media link" /></label>
+          {linkedPreview && <a className="text-link" href={linkedPreview} target="_blank" rel="noopener noreferrer">Open original <ArrowRight size={14} aria-hidden="true" /></a>}
+        </details>
+      </div>
+    </div>
   </fieldset>;
 }
 
@@ -292,7 +355,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
             const merged = { ...defaultHomeContent };
             for (const key of Object.keys(merged)) if (typeof draft[key] === "string") merged[key] = draft[key] as string;
             setValues(merged);
-            setSaved(false);
+            setSaved(home.status === "draft");
           } catch { /* Keep safe defaults if stored JSON is invalid. */ }
         }
       })
@@ -340,6 +403,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
         body: JSON.stringify({ page: "home" })
       });
       if (!response.ok) throw new Error("publish_failed");
+      setSaved(false);
       setMessage("Homepage content published.");
     } catch {
       setMessage("Could not publish. Save the draft and check the database migration.");
@@ -351,23 +415,23 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
   return <section id="admin-home-content" className="service-card studio-content-editor" style={{ marginTop: 30 }}>
     <p className="eyebrow"><span/> CONTENT MANAGEMENT</p>
     <h2>Homepage content editor</h2>
-    <p className="section-subtitle">Edit plain text in English and Hindi. Save a draft first, then publish explicitly. HTML and scripts are not accepted.</p>
+    <p className="section-subtitle">Manage the cover and update the copy in Hindi and English.</p>
     {loading && <p className="section-subtitle">Loading saved content…</p>}
     {!loading && <form onSubmit={saveDraft}>
       {canPublish && <StudioAssetField onBusy={setUploading} kind="hero" label="Homepage cover photo" value={values.heroImageUrl ?? ""} onChange={value => updateValue("heroImageUrl", value)} disabled={saving || uploading} />}
-      <div className="services-grid" style={{ marginTop: 20 }}>
+      {message && <p role="status" className="form-notice" style={{ marginTop: 16 }}>{message}</p>}
+      <div className="media-draft-bar"><div className="media-draft-bar-copy"><strong>{saved ? "Draft ready to preview" : "Save before publishing"}</strong><span>Saving a draft does not change the public homepage.</span></div><div className="media-draft-actions">
+        <button className="button button-outline" type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save draft"}</button>
+        <button className="button button-outline" type="button" disabled={!saved || saving || uploading} onClick={() => window.open("/?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
+        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving || uploading} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish homepage" : "Owner only"}</button>
+      </div></div>
+      <div className="services-grid media-copy-fields" style={{ marginTop: 20 }}>
         {homeContentFields.map(field => <label key={field.key} style={{ display: "grid", gap: 8, alignContent: "start", fontSize: 12 }}>
           <span>{field.label}</span>
           {("multiline" in field && field.multiline)
             ? <textarea value={values[field.key]} maxLength={field.max} rows={3} onChange={event => updateValue(field.key, event.target.value)} required={!("optional" in field && field.optional)} style={{ width: "100%", resize: "vertical", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />
             : <input value={values[field.key]} maxLength={field.max} onChange={event => updateValue(field.key, event.target.value)} required={!("optional" in field && field.optional)} style={{ width: "100%", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />}
         </label>)}
-      </div>
-      {message && <p role="status" className="form-notice" style={{ marginTop: 16 }}>{message}</p>}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
-        <button className="button button-outline" type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save draft"}</button>
-        <button className="button button-outline" type="button" disabled={!saved || saving || uploading} onClick={() => window.open("/?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
-        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving || uploading} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish homepage" : "Owner only"}</button>
       </div>
     </form>}
     <AdminContentRevisionHistory page="home" onRestored={content => {
