@@ -147,7 +147,7 @@ test("CMS draft save rejects unknown fields and markup without writing content",
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), {
       error: "validation_failed",
-      allowedPages: ["home", "about", "services", "showreel", "contact"]
+      allowedPages: ["home", "about", "services", "portfolio", "showreel", "contact"]
     });
     assert.equal(db.writes.length, 0);
   }
@@ -255,4 +255,23 @@ test("website media fields require the correct format from approved storage", as
     assert.equal(response.status, 400);
     assert.equal(db.writes.length, 0);
   }
+});
+
+test("all five secondary content pages accept an approved cover in a saved owner draft", async () => {
+  const pageCoverUrl = "https://raw.githubusercontent.com/prem-pk-dev/PHOTOGRAPHY-MEDIA/" + "a".repeat(40) + "/site-assets/hero/example.webp";
+  for (const page of ["portfolio", "about", "services", "showreel", "contact"]) {
+    const db = authenticatedContentDb("owner");
+    const content = { titleEn: "New cover", pageCoverUrl, pageCoverAltHi: "नया कवर" };
+    const response = await worker.fetch(authenticatedContentRequest("/api/admin/content/save", { page, content }), { DB: db });
+    assert.equal(response.status, 200, page);
+    assert.deepEqual(db.writes[0].values.slice(0, 2), [page, JSON.stringify(content)]);
+    assert.ok(db.writes.every(item => !item.query.includes("published_json")), page);
+  }
+});
+
+test("secondary cover drafts reject unapproved image hosts", async () => {
+  const db = authenticatedContentDb("owner");
+  const response = await worker.fetch(authenticatedContentRequest("/api/admin/content/save", { page: "portfolio", content: { pageCoverUrl: "https://example.test/cover.webp" } }), { DB: db });
+  assert.equal(response.status, 400);
+  assert.equal(db.writes.length, 0);
 });

@@ -679,7 +679,7 @@ function isSafeCoverUrl(value: string): boolean {
     /^[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|gif)$/i.test(parts[1]);
 }
 
-const studioImageKeys = new Set(["heroImageUrl"]);
+const studioImageKeys = new Set(["heroImageUrl", "pageCoverUrl"]);
 const studioReelKeys = new Set(["reel1Url", "reel2Url", "reel3Url", "reel4Url"]);
 function isStudioMediaUrl(value: string, kind: "image" | "video"): boolean {
   try {
@@ -692,6 +692,7 @@ function isStudioMediaUrl(value: string, kind: "image" | "video"): boolean {
   } catch { return false; }
 }
 
+const PAGE_COVER_FIELDS = { pageCoverUrl: 500, pageCoverAltEn: 200, pageCoverAltHi: 200 };
 const CONTENT_FIELDS: Record<string, Record<string, number>> = {
   home: {
     heroTitleEn: 120, heroTitleHi: 120, heroTextEn: 500, heroTextHi: 500,
@@ -699,15 +700,16 @@ const CONTENT_FIELDS: Record<string, Record<string, number>> = {
     aboutTitleEn: 120, aboutTitleHi: 120, aboutTextEn: 700, aboutTextHi: 700,
     contactTitleEn: 120, contactTitleHi: 120, contactTextEn: 500, contactTextHi: 500,
   },
-  about: { titleEn: 120, titleHi: 120, textEn: 1200, textHi: 1200 },
-  services: { titleEn: 120, titleHi: 120, introEn: 500, introHi: 500 },
+  about: { ...PAGE_COVER_FIELDS, titleEn: 120, titleHi: 120, textEn: 1200, textHi: 1200 },
+  services: { ...PAGE_COVER_FIELDS, titleEn: 120, titleHi: 120, introEn: 500, introHi: 500 },
+  portfolio: { ...PAGE_COVER_FIELDS, titleEn: 120, titleHi: 120, textEn: 700, textHi: 700 },
   showreel: {
-    titleEn: 120, titleHi: 120, textEn: 700, textHi: 700, videoUrl: 500,
+    ...PAGE_COVER_FIELDS, titleEn: 120, titleHi: 120, textEn: 700, textHi: 700, videoUrl: 500,
     reel1Url: 500, reel2Url: 500, reel3Url: 500, reel4Url: 500,
     reel1TitleEn: 100, reel2TitleEn: 100, reel3TitleEn: 100, reel4TitleEn: 100,
     reel1TitleHi: 100, reel2TitleHi: 100, reel3TitleHi: 100, reel4TitleHi: 100,
   },
-  contact: { titleEn: 120, titleHi: 120, textEn: 700, textHi: 700 },
+  contact: { ...PAGE_COVER_FIELDS, titleEn: 120, titleHi: 120, textEn: 700, textHi: 700 },
 };
 
 function validatePageContent(page: string, raw: unknown): Record<string, string> | null {

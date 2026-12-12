@@ -37,7 +37,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   const publicPage = !["/admin", "/login", "/register"].includes(current);
   return <div className={publicPage ? `site-shell public-shell route-${current.replace(/^\//, "").replace(/[^a-z-]/g, "")}` : "site-shell admin-shell"}>
     <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
-    <header className="site-header">
+    {publicPage ? <header className="site-header">
       <a className="brand" href={localizedPath("/", language)} aria-label={language === "hi" ? "गोल्डन फिल्म्स होम" : "Golden Films home"}>
         <span className="brand-mark"><Aperture size={28} strokeWidth={1.6} /></span>
         <span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span>
@@ -59,7 +59,10 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
         <a className="button button-outline" href={languageHref} lang={language === "en" ? "hi" : "en"} aria-label={language === "en" ? "हिंदी में देखें" : "View in English"}>{language === "en" ? "हिंदी" : "English"}</a>
         <a className="button button-gold header-cta" href={localizedPath(publicPage && current !== "/book" ? bookingPath : availabilityPath, language)}>{language === "hi" ? (publicPage && current !== "/book" ? "स्लॉट देखें" : "पूछताछ करें") : (publicPage && current !== "/book" ? "Check dates" : "Enquire")} <ArrowRight size={15} /></a>
       </div>
-    </header>
+    </header> : <header className="admin-topbar">
+      <a className="brand" href="/admin/"><span className="brand-mark"><Aperture size={23} aria-hidden="true" /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>STUDIO ADMIN</small></span></a>
+      <a className="button button-outline" href={localizedPath("/", language)}>{language === "hi" ? "वेबसाइट देखें" : "View site"}<ArrowRight size={15} aria-hidden="true" /></a>
+    </header>}
     {params.get("preview") === "1" && <div className="demo-banner">{language === "hi" ? "ड्राफ़्ट प्रीव्यू — अप्रकाशित पेज सामग्री" : "Draft preview — unpublished page content"}</div>}
     <main id="main-content" tabIndex={-1} className="section-wrap inner-page">
       <div className="edition-page-title"><p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1></div>{children}
@@ -236,8 +239,8 @@ function studioPreviewUrl(value: string, kind: "hero" | "reel"): string {
   return "";
 }
 
-function StudioAssetField({ kind, label, value, onChange, onBusy, disabled }: {
-  kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean;
+function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draftState }: {
+  kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean; draftState?: "saved" | "live";
 }) {
   const [file, setFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -297,7 +300,7 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled }: {
           <img src={preview} alt="Cover photo preview" onError={() => setUnavailablePreview(preview)} /> :
           <video src={preview} controls preload={file ? "metadata" : "none"} playsInline aria-label="Reel preview" onError={() => setUnavailablePreview(preview)} />) :
           <div className="media-preview-empty"><Image size={28} aria-hidden="true" /><span>{preview ? "Preview unavailable" : "Your preview will appear here"}</span></div>}
-        <figcaption>{file ? "Selected file · not uploaded" : uploaded ? "Uploaded to GitHub · not auto-published" : linkedPreview ? "Linked media" : "No replacement selected"}</figcaption>
+        <figcaption>{file ? "Selected file · not uploaded" : linkedPreview && draftState === "live" ? "Published on the website" : linkedPreview && draftState === "saved" ? "Saved in the page draft" : uploaded ? "Uploaded to GitHub · save the draft" : linkedPreview ? "Linked media" : "No replacement selected"}</figcaption>
       </figure>
       <div className="media-workbench-controls">
         <div className="media-workbench-heading">
@@ -314,7 +317,7 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled }: {
         </div>
         <label className="studio-upload-consent"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I have permission to upload this file to the public GitHub repository.</label>
         <button type="button" className="button button-gold" disabled={!ack || working || disabled} onClick={() => void upload()}>{working ? "Uploading…" : "Upload to GitHub"}</button></>}
-        {message && <p className={"media-feedback" + (uploaded && message.startsWith("Uploaded") ? " is-success" : "")} role="status">
+        {message && !(uploaded && draftState && message.startsWith("Uploaded to GitHub. ")) && <p className={"media-feedback" + (uploaded && message.startsWith("Uploaded") ? " is-success" : "")} role="status">
           {uploaded && message.startsWith("Uploaded") && <CheckCircle2 size={17} aria-hidden="true" />}{message}
         </p>}
         <details className="media-link-settings">
@@ -333,6 +336,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [live, setLive] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -356,6 +360,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
             for (const key of Object.keys(merged)) if (typeof draft[key] === "string") merged[key] = draft[key] as string;
             setValues(merged);
             setSaved(home.status === "draft");
+            setLive(home.status === "published");
           } catch { /* Keep safe defaults if stored JSON is invalid. */ }
         }
       })
@@ -367,6 +372,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
   const updateValue = (key: string, value: string) => {
     setValues(current => ({ ...current, [key]: value }));
     setSaved(false);
+    setLive(false);
     setMessage("");
   };
 
@@ -384,6 +390,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
       if (response.status === 400) { setMessage("Draft not saved. Use an approved image link or upload a cover to GitHub."); return; }
       if (!response.ok) throw new Error("save_failed");
       setSaved(true);
+      setLive(false);
       setMessage("Draft saved. Publish it when you are ready.");
     } catch {
       setMessage("Could not save the draft. Check the database migration and try again.");
@@ -404,6 +411,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
       });
       if (!response.ok) throw new Error("publish_failed");
       setSaved(false);
+      setLive(true);
       setMessage("Homepage content published.");
     } catch {
       setMessage("Could not publish. Save the draft and check the database migration.");
@@ -418,9 +426,9 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
     <p className="section-subtitle">Manage the cover and update the copy in Hindi and English.</p>
     {loading && <p className="section-subtitle">Loading saved content…</p>}
     {!loading && <form onSubmit={saveDraft}>
-      {canPublish && <StudioAssetField onBusy={setUploading} kind="hero" label="Homepage cover photo" value={values.heroImageUrl ?? ""} onChange={value => updateValue("heroImageUrl", value)} disabled={saving || uploading} />}
+      {canPublish && <StudioAssetField draftState={live ? "live" : saved ? "saved" : undefined} onBusy={setUploading} kind="hero" label="Homepage cover photo" value={values.heroImageUrl ?? ""} onChange={value => updateValue("heroImageUrl", value)} disabled={saving || uploading} />}
       {message && <p role="status" className="form-notice" style={{ marginTop: 16 }}>{message}</p>}
-      <div className="media-draft-bar"><div className="media-draft-bar-copy"><strong>{saved ? "Draft ready to preview" : "Save before publishing"}</strong><span>Saving a draft does not change the public homepage.</span></div><div className="media-draft-actions">
+      <div className="media-draft-bar"><div className="media-draft-bar-copy"><strong>{live ? "Published on the homepage" : saved ? "Draft saved" : "Save before publishing"}</strong><span>{live ? "Visitors can see this version." : "Saving a draft does not change the public homepage."}</span></div><div className="media-draft-actions">
         <button className="button button-outline" type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save draft"}</button>
         <button className="button button-outline" type="button" disabled={!saved || saving || uploading} onClick={() => window.open("/?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
         <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving || uploading} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish homepage" : "Owner only"}</button>
@@ -438,14 +446,21 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
       const merged = { ...defaultHomeContent, ...content };
       setValues(merged);
       setSaved(true);
+      setLive(false);
       setMessage("Revision restored as a draft. Review it before publishing.");
     }} />
   </section>;
 }
 
-type EditablePage = "about" | "services" | "showreel" | "contact";
+const editablePages = { portfolio: "Portfolio", about: "About", services: "Services", showreel: "Showreel", contact: "Contact" } as const;
+type EditablePage = keyof typeof editablePages;
+const blankPageCover = { pageCoverUrl: "", pageCoverAltEn: "", pageCoverAltHi: "" };
 type PageContentFields = Record<string, { label: string; max: number; multiline?: boolean; url?: boolean }>;
 const secondaryPageFields: Record<EditablePage, PageContentFields> = {
+  portfolio: {
+    titleEn: { label: "Page title · English", max: 120 }, titleHi: { label: "Page title · Hindi", max: 120 },
+    textEn: { label: "Introduction · English", max: 700, multiline: true }, textHi: { label: "Introduction · Hindi", max: 700, multiline: true },
+  },
   about: {
     titleEn: { label: "Page title · English", max: 120 }, titleHi: { label: "Page title · Hindi", max: 120 },
     textEn: { label: "Page text · English", max: 1200, multiline: true }, textHi: { label: "Page text · Hindi", max: 1200, multiline: true },
@@ -464,6 +479,7 @@ const secondaryPageFields: Record<EditablePage, PageContentFields> = {
   },
 };
 const defaultSecondaryContent: Record<EditablePage, Record<string, string>> = {
+  portfolio: { titleEn: "Portfolio", titleHi: "पोर्टफोलियो", textEn: "Browse the Golden Films portfolio. Sample visuals are marked separately from published projects.", textHi: "गोल्डन फिल्म्स का पोर्टफोलियो देखें। नमूना तस्वीरों को प्रकाशित प्रोजेक्ट से अलग चिह्नित किया गया है।" },
   about: { titleEn: "About Golden Films", titleHi: "Golden Films के बारे में", textEn: "Golden Films is a photography, videography, photo-editing and video-editing portfolio.", textHi: "Golden Films फोटोग्राफी, वीडियोग्राफी, फोटो एडिटिंग और वीडियो एडिटिंग का पोर्टफोलियो है।" },
   services: { titleEn: "Creative Services", titleHi: "क्रिएटिव सेवाएँ", introEn: "Photography, filmmaking and editing for meaningful moments and brands.", introHi: "खास पलों और ब्रांड्स के लिए फोटोग्राफी, फिल्ममेकिंग और एडिटिंग।" },
   showreel: { titleEn: "Showreel", titleHi: "शो-रील", textEn: "Explore the Golden Films visual style through short films.", textHi: "छोटी फिल्मों में गोल्डन फिल्म्स की दृश्य शैली देखें।", videoUrl: "",
@@ -473,34 +489,41 @@ const defaultSecondaryContent: Record<EditablePage, Record<string, string>> = {
 };
 
 function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
-  const [page, setPage] = useState<EditablePage>("about");
+  const [page, setPage] = useState<EditablePage>(() => window.location.hash === "#admin-reels-content" ? "showreel" : "portfolio");
   useEffect(() => {
     const openShowreel = () => { if (window.location.hash === "#admin-reels-content") setPage("showreel"); };
     openShowreel();
     window.addEventListener("hashchange", openShowreel);
     return () => window.removeEventListener("hashchange", openShowreel);
   }, []);
-  const [values, setValues] = useState<Record<string, string>>(defaultSecondaryContent.about);
+  const [values, setValues] = useState<Record<string, string>>({ ...defaultSecondaryContent.portfolio, ...blankPageCover });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [live, setLive] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const update = (key: string, value: string) => {
+    setValues(current => ({ ...current, [key]: value }));
+    setSaved(false); setLive(false); setDirty(true); setMessage("");
+  };
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setSaved(false);
+    setLive(false); setDirty(false);
     setMessage("");
     fetch("/api/admin/content", { credentials: "same-origin", cache: "no-store" })
       .then(async response => {
         if (response.status === 401) { window.location.replace("/login"); return null; }
         if (!response.ok) throw new Error("content_unavailable");
-        return response.json() as Promise<{ pages?: Array<{ page_slug: string; draft_json: string }> }>;
+        return response.json() as Promise<{ pages?: Array<{ page_slug: string; draft_json: string; status?: string }> }>;
       })
       .then(data => {
         if (!active) return;
-        let next = { ...defaultSecondaryContent[page] };
+        const next: Record<string, string> = { ...defaultSecondaryContent[page], ...blankPageCover };
         const row = data?.pages?.find(item => item.page_slug === page);
         if (row) {
           try {
@@ -509,6 +532,8 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
           } catch { /* Keep defaults if stored content is invalid. */ }
         }
         setValues(next);
+        setSaved(row?.status === "draft");
+        setLive(row?.status === "published");
       })
       .catch(() => { if (active) setMessage("Content storage is not available yet. Check the database migration."); })
       .finally(() => { if (active) setLoading(false); });
@@ -526,9 +551,10 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ page, content: values })
       });
-      if (response.status === 400) { setMessage("Draft not saved. For reels, use a direct MP4 or WebM from MEDIA-ASSETS or upload to GitHub."); return; }
+      if (response.status === 400) { setMessage("Draft not saved. Check the title and image or video link; use MEDIA-ASSETS or a GitHub upload."); return; }
       if (!response.ok) throw new Error("save_failed");
       setSaved(true);
+      setLive(false); setDirty(false);
       setMessage("Draft saved. Publish it when you are ready.");
     } catch { setMessage("Could not save the draft. Check the database migration and try again."); }
     finally { setSaving(false); }
@@ -545,47 +571,57 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
         body: JSON.stringify({ page })
       });
       if (!response.ok) throw new Error("publish_failed");
+      setSaved(false); setLive(true); setDirty(false);
       setMessage("Page content published.");
     } catch { setMessage("Could not publish. Save the draft and check the database migration."); }
     finally { setSaving(false); }
   };
 
-  return <section id="admin-reels-content" className="service-card studio-content-editor" style={{ marginTop: 24 }}>
-    <p className="eyebrow"><span/> CONTENT MANAGEMENT</p><h2>Other page content</h2>
+  return <section id="admin-reels-content" className="service-card studio-content-editor">
+    <p className="eyebrow"><span/> CONTENT MANAGEMENT</p><h2>Page covers &amp; copy</h2>
+    <p className="section-subtitle">Choose a page, change its cover or bilingual copy, then save and preview it before publishing.</p>
     <label style={{ display: "grid", gap: 8, maxWidth: 320, marginTop: 16, fontSize: 12 }}>
       Choose page
-      <select value={page} disabled={saving || uploading} onChange={event => setPage(event.target.value as EditablePage)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}>
-        <option value="about">About</option><option value="services">Services</option><option value="showreel">Showreel</option><option value="contact">Contact</option>
+      <select value={page} disabled={saving || uploading} onChange={event => { if (!dirty || window.confirm("Discard unsaved changes to this page?")) setPage(event.target.value as EditablePage); }} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}>
+        {Object.entries(editablePages).map(([slug, label]) => <option key={slug} value={slug}>{label}</option>)}
       </select>
     </label>
     {loading ? <p className="section-subtitle">Loading saved content…</p> : <form onSubmit={saveDraft}>
+      {canPublish && <StudioAssetField key={page} draftState={live ? "live" : saved ? "saved" : undefined} onBusy={setUploading} kind="hero" label={editablePages[page] + " cover photo"}
+        value={values.pageCoverUrl || ""} onChange={value => update("pageCoverUrl", value)} disabled={saving || uploading} />}
+      {canPublish && <div className="admin-form-grid">
+        {(["En","Hi"] as const).map(lang => <label key={lang}>Cover image description · {lang === "En" ? "English" : "Hindi"} (optional)
+          <input value={values["pageCoverAlt" + lang] ?? ""} maxLength={200} onChange={e => update("pageCoverAlt" + lang, e.target.value)} />
+        </label>)}
+      </div>}
+      {message && <p role="status" className="form-notice" style={{ marginTop: 16 }}>{message}</p>}
+      <div className="media-draft-bar" id="page-draft-actions"><div className="media-draft-bar-copy"><strong>{live ? "Published" : saved ? "Draft saved" : "Save before publishing"}</strong><span>{live ? "Visitors can see this version." : "Saving a draft does not change the public page."}</span></div><div className="media-draft-actions">
+        <button className="button button-outline" type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save draft"}</button>
+        <button className="button button-outline" type="button" disabled={!saved || saving || uploading} onClick={() => window.open("/" + page + "/?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
+        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving || uploading} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish page" : "Owner only"}</button>
+      </div></div>
       <div className="services-grid" style={{ marginTop: 20 }}>
         {Object.entries(secondaryPageFields[page]).map(([key, field]) => <label key={key} style={{ display: "grid", gap: 8, alignContent: "start", fontSize: 12 }}>
           <span>{field.label}</span>
           {field.multiline
-            ? <textarea value={values[key] ?? ""} maxLength={field.max} rows={3} required onChange={event => { setValues(current => ({ ...current, [key]: event.target.value })); setSaved(false); }} style={{ width: "100%", resize: "vertical", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />
-            : <input type={field.url ? "url" : "text"} value={values[key] ?? ""} maxLength={field.max} required={!field.url} onChange={event => { setValues(current => ({ ...current, [key]: event.target.value })); setSaved(false); }} style={{ width: "100%", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />}
+            ? <textarea value={values[key] ?? ""} maxLength={field.max} rows={3} required onChange={event => update(key, event.target.value)} style={{ width: "100%", resize: "vertical", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />
+            : <input type={field.url ? "url" : "text"} value={values[key] ?? ""} maxLength={field.max} required={!field.url} onChange={event => update(key, event.target.value)} style={{ width: "100%", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />}
         </label>)}
       </div>
       {page === "showreel" && canPublish && <div className="studio-reels-editor">
         {[1,2,3,4].map(slot => <div key={slot}>
-          <StudioAssetField onBusy={setUploading} kind="reel" label={"Reel " + slot} value={values["reel" + slot + "Url"] ?? ""} disabled={saving || uploading}
-            onChange={value => { setValues(current => ({ ...current, ["reel" + slot + "Url"]: value })); setSaved(false); }} />
+          <StudioAssetField draftState={live ? "live" : saved ? "saved" : undefined} onBusy={setUploading} kind="reel" label={"Reel " + slot} value={values["reel" + slot + "Url"] ?? ""} disabled={saving || uploading}
+            onChange={value => update("reel" + slot + "Url", value)} />
           {(["En", "Hi"] as const).map(lang => <label className="studio-caption-field" key={lang}>Caption · {lang === "En" ? "English" : "Hindi"} (optional)<input maxLength={100}
-            value={values["reel" + slot + "Title" + lang] ?? ""} onChange={e => { setValues(current => ({ ...current, ["reel" + slot + "Title" + lang]: e.target.value })); setSaved(false); }} /></label>)}
+            value={values["reel" + slot + "Title" + lang] ?? ""} onChange={e => update("reel" + slot + "Title" + lang, e.target.value)} /></label>)}
         </div>)}
       </div>}
-      {message && <p role="status" className="form-notice" style={{ marginTop: 16 }}>{message}</p>}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
-        <button className="button button-outline" type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save draft"}</button>
-        <button className="button button-outline" type="button" disabled={!saved || saving || uploading} onClick={() => window.open("/" + page + "?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
-        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving || uploading} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish page" : "Owner only"}</button>
-      </div>
+      <a className="button button-outline admin-return-actions" href="#page-draft-actions" onClick={e => { e.preventDefault(); document.getElementById("page-draft-actions")?.scrollIntoView({block:"center"}); }}>Back to draft actions</a>
     </form>}
     <AdminContentRevisionHistory page={page} onRestored={content => {
-      const merged = { ...defaultSecondaryContent[page], ...content };
+      const merged = { ...defaultSecondaryContent[page], ...blankPageCover, ...content };
       setValues(merged);
-      setSaved(true);
+      setSaved(true); setLive(false); setDirty(false);
       setMessage("Revision restored as a draft. Review it before publishing.");
     }} />
   </section>;
@@ -611,6 +647,12 @@ function usePublishedPageContent(page: EditablePage) {
   return content;
 }
 
+function PublishedPageCover({ content, language }: { content: Record<string,string>; language: "en" | "hi" }) {
+  const src = studioPreviewUrl(content.pageCoverUrl || "", "hero");
+  return src ? <figure className="published-page-cover"><img src={src}
+    alt={content[language === "hi" ? "pageCoverAltHi" : "pageCoverAltEn"] || ""} fetchPriority="high" /></figure> : null;
+}
+
 function AboutContentPage() {
   const content = usePublishedPageContent("about");
   const language = getSiteLanguage();
@@ -620,9 +662,11 @@ function AboutContentPage() {
     ["03", ...(language === "hi" ? ["ईमानदार प्रस्तुति", "पोर्टफोलियो के नमूनों पर स्पष्ट लेबल हैं। क्लाइंट की कहानियाँ और प्रमाण केवल अनुमति के बाद जोड़े जाते हैं।"] : ["Honest presentation", "Portfolio placeholders are clearly labelled. Client stories and credentials are only added after approval."])]
   ];
   return <SiteFrame eyebrow="THE CREATIVE BEHIND THE LENS" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "गोल्डन फिल्म्स के बारे में" : "About Golden Films")}>
-    <div className="about-editorial"><img src={categories[7].image} alt={categories[7].imageAlt[language]} loading="eager" /><div>
+    <div className="about-editorial">{studioPreviewUrl(content.pageCoverUrl || "", "hero") ?
+      <PublishedPageCover content={content} language={language} /> :
+      <img src={categories[7].image} alt={categories[7].imageAlt[language]} loading="eager" />}<div>
     <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "Golden Films एक विज़ुअल स्टोरीटेलिंग स्टूडियो है जो फोटोग्राफी, सिनेमैटिक वीडियोग्राफी, फोटो रीटचिंग और वीडियो एडिटिंग को एक साथ लाता है। इसका उद्देश्य लोगों, समारोहों और ब्रांड्स की कहानियों को साफ़, भावनात्मक और यादगार विज़ुअल्स में बदलना है।" : "Golden Films is a visual storytelling studio bringing photography, cinematic videography, photo retouching and video editing together. Its focus is to shape stories about people, celebrations and brands into clear, thoughtful and memorable visuals.")}</p>
-      <p className="editorial-note">{language === "hi" ? "नमूना चित्र" : "Sample image"}</p>
+      {!studioPreviewUrl(content.pageCoverUrl || "", "hero") && <p className="editorial-note">{language === "hi" ? "नमूना चित्र" : "Sample image"}</p>}
       <a className="text-link" href={localizedPath("/portfolio", language)}>{language === "hi" ? "पोर्टफोलियो देखें" : "Browse portfolio"} <ArrowRight size={15}/></a>
     </div></div>
     <div className="categories-footnote"><Image size={16}/> {language === "hi" ? "पोर्टफोलियो में नमूना/डेमो तस्वीरें हैं, सत्यापित क्लाइंट कार्य नहीं।" : "Portfolio visuals currently contain sample/demo images, not verified client work."}</div>
@@ -684,6 +728,7 @@ function ServicesContentPage() {
   ];
   const contactHref = "/contact" + (language === "hi" ? "?lang=hi" : "");
   return <SiteFrame eyebrow="WHAT WE CREATE" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "हमारी क्रिएटिव सेवाएँ" : "Creative Services")}>
+    <PublishedPageCover content={content} language={language} />
     <p className="section-subtitle">{(language === "hi" ? content.introHi : content.introEn) || (language === "hi" ? "खास पलों और ब्रांड्स के लिए फोटोग्राफी, फिल्ममेकिंग और एडिटिंग। हर सेवा के दायरे, प्रक्रिया और डिलीवरी के बारे में जानें।" : "Photography, filmmaking and editing for meaningful moments and brands. Explore the scope, process and deliverables for each service.")}</p>
     <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "सेवाओं की सूची" : "SERVICE MENU"}</p><h2>{language === "hi" ? "आप किस तरह की कहानी बनाना चाहते हैं?" : "Choose the kind of story you need."}</h2><div className="services-grid edition-service-menu">{offers.map(({Icon,title,description,details,fit})=><article className="service-card" key={title}><span className="service-icon large"><Icon size={25}/></span><h2>{title}</h2><p>{description}</p><p><strong>{language === "hi" ? "उपयुक्त:" : "Best for:"}</strong> {fit}</p><ul>{details.map(d=><li key={d}>{d}</li>)}</ul><a className="text-link" href={localizedPath("/contact?service=" + encodeURIComponent(title), language)}>{language === "hi" ? "इस सेवा के बारे में पूछें" : "Ask about this service"} <ArrowRight size={15}/></a></article>)}</div></section>
     <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "हमारी प्रक्रिया" : "OUR PROCESS"}</p><h2>{language === "hi" ? "सरल, सहयोगी और स्पष्ट।" : "Simple, collaborative and clear."}</h2><div className="services-grid edition-timeline">{process.map(([n,t,d])=><article className="service-card" key={n}><p className="eyebrow">{n}</p><h3>{t}</h3><p>{d}</p></article>)}</div></section>
@@ -699,6 +744,7 @@ function ShowreelContentPage() {
   const content = usePublishedPageContent("showreel");
   const language = getSiteLanguage();
   return <SiteFrame eyebrow="A MOVING PICTURE" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "शो-रील" : "Showreel")}>
+    <PublishedPageCover content={content} language={language} />
     <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "चार छोटी फिल्मों में गोल्डन फिल्म्स की दृश्य शैली देखें। AI से बने नमूनों पर लेबल दिया है।" : "Four short films to explore the Golden Films visual style. AI-generated samples are clearly labelled.")}</p>
     <section className="page-section" aria-labelledby="reels-heading">
       <p className="eyebrow"><span />{language === "hi" ? "मूविंग इमेज" : "MOTION STUDIES"}</p>
@@ -747,6 +793,7 @@ function ContactContentPage() {
     setSending(false);
   };
   return <SiteFrame eyebrow="LET'S MAKE SOMETHING MEANINGFUL" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "संपर्क और प्रोजेक्ट पूछताछ" : "Contact & Project Enquiry")}>
+    <PublishedPageCover content={content} language={language} />
     <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "आप क्या योजना बना रहे हैं और कौन-सी सेवा चाहिए, यह जानकारी साझा करें।" : "Tell us what you are planning and which service you need.")}</p>
     <div className="contact-editorial">
 
@@ -798,6 +845,14 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
     mediaType: "image", previewUrl: "", altEn: "", altHi: "", sortOrder: "0", isPublic: false
   });
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [projectUploadPreview, setProjectUploadPreview] = useState("");
+  const [linkedProjectMedia, setLinkedProjectMedia] = useState<{ url: string; video: boolean; projectId: string } | null>(null);
+  useEffect(() => {
+    if (!uploadFile) { setProjectUploadPreview(""); return; }
+    const url = URL.createObjectURL(uploadFile);
+    setProjectUploadPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [uploadFile]);
   const [uploadAltEn, setUploadAltEn] = useState("");
   const [uploadAltHi, setUploadAltHi] = useState("");
   const [uploadIsPublic, setUploadIsPublic] = useState(false);
@@ -904,6 +959,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       }
       const savedSlug=projects.find(item=>item.id===selectedProjectId)?.slug;
       if(data.isCover&&data.previewUrl&&savedSlug){const cover=data.previewUrl;setProject(old=>old.slug===savedSlug?{...old,coverImageUrl:cover}:old);}
+      if (data.previewUrl) setLinkedProjectMedia({ url: data.previewUrl, video: videoUpload, projectId: selectedProjectId });
       setUploadFile(null);
       setUploadAltEn("");
       setUploadAltHi("");
@@ -1044,10 +1100,22 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
     {canPublish&&storage==="unavailable"&&<p className="form-notice" role="status">Direct file upload is not available. Use Add media URL above for an approved public file.</p>}
     {canPublish&&storage==="configured"&&<form onSubmit={uploadMedia}>
       <p className="form-notice"><strong>Uploaded files are public.</strong> Keeping an item in draft hides it on this website, not at its direct URL. Only upload media you have permission to publish. JPEG, PNG, WebP, GIF, MP4 or WebM; max 20 MiB.</p>
+      <div className="media-workbench-layout project-media-picker">
+        <figure className="media-workbench-preview">
+          {projectUploadPreview || linkedProjectMedia?.projectId === selectedProjectId ? ((uploadFile ? videoUpload : linkedProjectMedia?.video) ?
+            <video src={projectUploadPreview || linkedProjectMedia?.url} controls playsInline preload="none" aria-label="Project clip preview" /> :
+            <img src={projectUploadPreview || linkedProjectMedia?.url} alt="Project photo preview" />) :
+            <div className="media-preview-empty"><Image size={25} aria-hidden="true" /><span>Your preview will appear here</span></div>}
+          <figcaption>{uploadFile ? "Selected · not uploaded" : linkedProjectMedia?.projectId === selectedProjectId ? "Uploaded to GitHub" : "No file selected"}</figcaption>
+        </figure>
+        <div className="media-workbench">
+          <label className="media-picker"><UploadCloud size={22} aria-hidden="true" /><span>{uploadFile ? "Choose a different file" : "Choose file"}</span>
+            <input type="file" disabled={saving || !selectedProjectId} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);setUploadAcknowledged(false);setUploadIsCover(false);}} />
+          </label>
+          {uploadFile && <p className="media-picked">{uploadFile.name} · {(uploadFile.size / (1024 * 1024)).toFixed(2)} MiB</p>}
+        </div>
+      </div>
       <div className="services-grid" style={{ marginTop: 16 }}>
-        <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Choose file
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);setUploadAcknowledged(false);setUploadIsCover(false);}} />
-        </label>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Alt text · English
           <input maxLength={250} value={uploadAltEn} onChange={e => setUploadAltEn(e.target.value)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
@@ -1265,7 +1333,33 @@ function AdminUserManager() {
   </section>;
 }
 
+const adminPanels = [
+  ["admin-home-content", "Homepage", "Cover & bilingual text"],
+  ["admin-page-content", "Site pages", "Portfolio, Services & more"],
+  ["asset-upload", "Portfolio media", "Projects, covers & files"],
+  ["admin-bookings", "Bookings", "Manage slots & requests"],
+  ["admin-enquiries", "Enquiries", "Review project briefs"],
+  ["admin-system", "Settings", "Status, access & history"],
+] as const;
+type AdminPanelId = (typeof adminPanels)[number][0];
+function activeAdminPanel(): AdminPanelId {
+  const hash = window.location.hash.slice(1);
+  if (hash === "admin-reels-content") return "admin-page-content";
+  return adminPanels.find(([id]) => id === hash)?.[0] ?? "admin-home-content";
+}
+
 function AdminDashboardPage() {
+  const [panel, setPanel] = useState<AdminPanelId>(activeAdminPanel);
+  const [visited, setVisited] = useState<AdminPanelId[]>(() => [activeAdminPanel()]);
+  useEffect(() => {
+    const update = () => {
+      const next = activeAdminPanel();
+      setPanel(next);
+      setVisited(old => old.includes(next) ? old : [...old, next]);
+    };
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const [state, setState] = useState<"loading" | "authenticated" | "unauthenticated" | "error">("loading");
   const [email, setEmail] = useState("");
   const [adminRole, setAdminRole] = useState<"owner" | "editor">("editor");
@@ -1328,8 +1422,8 @@ function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (state === "authenticated") void loadInbox();
-  }, [state, filterStatus]);
+    if (state === "authenticated" && panel === "admin-enquiries") void loadInbox();
+  }, [state, filterStatus, panel]);
 
   const updateStatus = async (enquiry: AdminEnquiry, status: string) => {
     if (status === enquiry.status || savingId) return;
@@ -1360,18 +1454,22 @@ function AdminDashboardPage() {
     {state === "loading" && <p className="section-subtitle">Checking your secure session…</p>}
     {state === "unauthenticated" && <p className="section-subtitle">Redirecting to sign in…</p>}
     {state === "error" && <div className="service-card"><h2>Admin service unavailable</h2><p>We could not verify your session. Please try again later.</p><a className="button button-outline" href="/login">Return to login</a></div>}
-    {state === "authenticated" && <div>
-      <div className="service-card" style={{ maxWidth: 900 }}>
-        <LayoutDashboard size={28}/><h2>Welcome to your private workspace</h2>
-        <p>Signed in as <strong>{email}</strong></p>
-        <p className="section-subtitle">Role: {adminRole}. Editors can save drafts; only the owner can publish or manage admin accounts.</p>
+    {state === "authenticated" && <div className="admin-studio">
+      <div className="admin-session-band">
+        <div><span className="admin-role"><LayoutDashboard size={15} aria-hidden="true" />{adminRole === "owner" ? "Owner" : "Editor"}</span><strong>{email}</strong></div>
         <button type="button" className="button button-outline" onClick={logout}><LogOut size={15}/> Sign out</button>
       </div>
-      <nav className="admin-workspace-nav" aria-label="Admin workspace">
-        <a href="#admin-bookings">Bookings</a><a href="#admin-home-content">Homepage & cover</a><a href="#admin-reels-content">Reels & page text</a><a href="#asset-upload">Portfolio assets</a><a href="#admin-enquiries">Enquiries</a><a href="#admin-system">System status</a>
+      <div className="admin-studio-layout">
+      <nav className="admin-workspace-nav admin-studio-nav" aria-label="Admin workspace">
+        {adminPanels.map(([key, title, subtitle]) => <a id={"nav-" + key} href={"#" + key} key={key}
+          aria-current={panel === key ? "location" : undefined}><strong>{title}</strong><small>{subtitle}</small></a>)}
       </nav>
-      <AdminBookingManager />
-      <section id="admin-enquiries" style={{ marginTop: 32 }}>
+      <div className="admin-studio-panels">
+      {visited.includes("admin-home-content") && <section aria-labelledby="nav-admin-home-content" hidden={panel !== "admin-home-content"}><AdminHomeContentEditor canPublish={adminRole === "owner"} /></section>}
+      {visited.includes("admin-page-content") && <section id="admin-page-content" aria-labelledby="nav-admin-page-content" hidden={panel !== "admin-page-content"}><AdminSecondaryContentEditor canPublish={adminRole === "owner"} /></section>}
+      {visited.includes("asset-upload") && <section aria-labelledby="nav-asset-upload" hidden={panel !== "asset-upload"}><AdminPortfolioManager canPublish={adminRole === "owner"} /></section>}
+      {visited.includes("admin-bookings") && <section aria-labelledby="nav-admin-bookings" hidden={panel !== "admin-bookings"}><AdminBookingManager /></section>}
+      {visited.includes("admin-enquiries") && <section id="admin-enquiries" aria-labelledby="nav-admin-enquiries" hidden={panel !== "admin-enquiries"} className="admin-content-surface">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           <div><p className="eyebrow"><span/>PRIVATE CUSTOMER DATA</p><h2 style={{ margin: 0 }}>Project Enquiries</h2></div>
           <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12 }}>
@@ -1407,16 +1505,13 @@ function AdminDashboardPage() {
             {enquiry.budget_range && <span>Budget: {enquiry.budget_range}</span>}
           </div>
         </article>)}
-      </section>
-      <div id="admin-system"><AdminSystemStatus /></div>
-      <AdminHomeContentEditor canPublish={adminRole === "owner"} />
-      <AdminSecondaryContentEditor canPublish={adminRole === "owner"} />
-      <AdminPortfolioManager canPublish={adminRole === "owner"} />
-      {adminRole === "owner" && <AdminUserManager />}
-      {adminRole === "owner" && <AdminAuditLog />}
-      <div className="services-grid" style={{ marginTop: 30 }}>
-        <article className="service-card"><h2>Page Content</h2><p>Homepage and other page draft/publish editors are available above.</p></article>
-      </div>
+      </section>}
+      {visited.includes("admin-system") && <section id="admin-system" aria-labelledby="nav-admin-system" hidden={panel !== "admin-system"}>
+        <AdminSystemStatus />
+        {adminRole === "owner" && <AdminUserManager />}
+        {adminRole === "owner" && <AdminAuditLog />}
+      </section>}
+      </div></div>
     </div>}
   </SiteFrame>;
 }
@@ -1687,6 +1782,7 @@ type PublicProjectMedia = { id: string; project_id: string; media_type: string; 
 
 function PortfolioPageContent() {
   const language = getSiteLanguage();
+  const content = usePublishedPageContent("portfolio");
   const [liveProjects, setLiveProjects] = useState<PublicProject[]>([]);
   const [liveMedia, setLiveMedia] = useState<PublicProjectMedia[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -1721,8 +1817,9 @@ function PortfolioPageContent() {
     const category = categories.find(item => categoryMatches(item.id, slug));
     return category ? category.title[language] : slug.replaceAll("-", " ");
   };
-  return <SiteFrame eyebrow="SELECTED STORIES" title={language === "hi" ? "पोर्टफोलियो" : "Portfolio"}>
-    <p className="section-subtitle">{language === "hi" ? "पोर्टफोलियो की कैटेगरी और प्रकाशित प्रोजेक्ट देखें। स्वीकृत वास्तविक काम से बदले जाने तक नमूना कार्ड को डेमो के रूप में चिह्नित रखा गया है।" : "Browse portfolio categories and published projects. Sample cards remain labelled demo content until replaced by approved work."}</p>
+  return <SiteFrame eyebrow="SELECTED STORIES" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "पोर्टफोलियो" : "Portfolio")}>
+    <PublishedPageCover content={content} language={language} />
+    <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "पोर्टफोलियो की कैटेगरी और प्रकाशित प्रोजेक्ट देखें। नमूना कार्ड डेमो के रूप में चिह्नित हैं।" : "Browse portfolio categories and published projects. Sample cards are labelled as demos.")}</p>
     <div className="portfolio-filter" role="group" aria-label={language === "hi" ? "कैटेगरी फ़िल्टर" : "Filter categories"}>
       {["all", "photography", "videography", "editing"].map(key => <button type="button" key={key} className={group === key ? "filter-chip active" : "filter-chip"} aria-pressed={group === key} onClick={() => setGroup(key)}>{key === "all" ? (language === "hi" ? "सभी" : "All categories") : groupLabels[key]}</button>)}
     </div>
