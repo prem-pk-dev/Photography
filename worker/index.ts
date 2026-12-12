@@ -679,15 +679,34 @@ function isSafeCoverUrl(value: string): boolean {
     /^[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|gif)$/i.test(parts[1]);
 }
 
+const studioImageKeys = new Set(["heroImageUrl"]);
+const studioReelKeys = new Set(["reel1Url", "reel2Url", "reel3Url", "reel4Url"]);
+function isStudioMediaUrl(value: string, kind: "image" | "video"): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) return false;
+    if (!(kind === "video" ? /\.(mp4|webm)$/i : /\.(jpe?g|png|webp|gif)$/i).test(url.pathname)) return false;
+    if (url.hostname === "media-assets-4sb.pages.dev") return url.pathname.startsWith(kind === "video" ? "/videos/photography/" : "/images/photography/");
+    return url.hostname === "raw.githubusercontent.com" &&
+      /^\/prem-pk-dev\/PHOTOGRAPHY-MEDIA\/[0-9a-f]{40}\/(site-assets|projects)\/[a-zA-Z0-9/_-]+\.[a-zA-Z]+$/.test(url.pathname);
+  } catch { return false; }
+}
+
 const CONTENT_FIELDS: Record<string, Record<string, number>> = {
   home: {
     heroTitleEn: 120, heroTitleHi: 120, heroTextEn: 500, heroTextHi: 500,
+    heroImageUrl: 500, heroImageAltEn: 200, heroImageAltHi: 200,
     aboutTitleEn: 120, aboutTitleHi: 120, aboutTextEn: 700, aboutTextHi: 700,
     contactTitleEn: 120, contactTitleHi: 120, contactTextEn: 500, contactTextHi: 500,
   },
   about: { titleEn: 120, titleHi: 120, textEn: 1200, textHi: 1200 },
   services: { titleEn: 120, titleHi: 120, introEn: 500, introHi: 500 },
-  showreel: { titleEn: 120, titleHi: 120, textEn: 700, textHi: 700, videoUrl: 500 },
+  showreel: {
+    titleEn: 120, titleHi: 120, textEn: 700, textHi: 700, videoUrl: 500,
+    reel1Url: 500, reel2Url: 500, reel3Url: 500, reel4Url: 500,
+    reel1TitleEn: 100, reel2TitleEn: 100, reel3TitleEn: 100, reel4TitleEn: 100,
+    reel1TitleHi: 100, reel2TitleHi: 100, reel3TitleHi: 100, reel4TitleHi: 100,
+  },
   contact: { titleEn: 120, titleHi: 120, textEn: 700, textHi: 700 },
 };
 
@@ -697,13 +716,15 @@ function validatePageContent(page: string, raw: unknown): Record<string, string>
   if (!fields || !raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const input = raw as Record<string, unknown>;
   const keys = Object.keys(input);
-  if (!keys.length || keys.some((key) => !(key in fields))) return null;
+  if (!keys.length || keys.some((key) => !Object.prototype.hasOwnProperty.call(fields, key))) return null;
   const output: Record<string, string> = {};
   for (const key of keys) {
     const value = input[key];
     if (typeof value !== "string") return null;
     const clean = value.trim();
     if (clean.length > fields[key] || /<\s*\/?\s*[a-z!][^>]*>/i.test(clean)) return null;
+    if (clean && studioImageKeys.has(key) && !isStudioMediaUrl(clean, "image")) return null;
+    if (clean && studioReelKeys.has(key) && !isStudioMediaUrl(clean, "video")) return null;
     if (key === "videoUrl" && clean) {
       try {
         const parsed = new URL(clean);
@@ -823,7 +844,7 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
     if (!env.DB) return json({ error: "database_not_configured" }, 503);
     const admin = await currentAdmin(request, env);
     if (!admin) return json({ error: "unauthorized" }, 401);
-    const body = await readAdminJson(request, 8192);
+    const body = await readAdminJson(request, 16384);
     const page = cleanText(body?.page, 20);
     const content = validatePageContent(page, body?.content);
     if (!content) return json({ error: "validation_failed", allowedPages: Object.keys(CONTENT_FIELDS) }, 400);
@@ -1352,12 +1373,14 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (form.get("publicAssetAcknowledged") !== "true") return json({ error: "public_upload_consent_required" }, 400);
     const file = form.get("file");
     const projectId = cleanText(form.get("projectId"), 80);
+    const siteAsset = cleanText(form.get("siteAsset"), 12);
+    if (siteAsset && (projectId || !["hero", "reel"].includes(siteAsset))) return json({ error: "validation_failed" }, 400);
     const altEn = cleanText(form.get("altEn"), 250);
     const altHi = cleanText(form.get("altHi"), 250);
     const sortOrder = Number(form.get("sortOrder") ?? "0");
     const isPublic = form.get("isPublic") === "true";
     const isCover = form.get("isCover") === "true";
-    if (!file || typeof file === "string" || !projectId) return json({ error: "validation_failed" }, 400);
+    if (!file || typeof file === "string" || (!projectId && !siteAsset)) return json({ error: "validation_failed" }, 400);
     if (file.size < 1 || file.size > 20 * 1024 * 1024) return json({ error: "file_too_large", maxBytes: 20 * 1024 * 1024 }, 413);
     if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 10000) return json({ error: "validation_failed" }, 400);
     const mimeExtensions: Record<string, string> = {
@@ -1368,17 +1391,20 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     const extension = mimeExtensions[mimeType];
     if (!extension) return json({ error: "unsupported_media_type", allowed: Object.keys(mimeExtensions) }, 415);
     const mediaType = mimeType.startsWith("video/") ? "video" : "image";
+    if ((siteAsset === "hero" && mediaType !== "image") || (siteAsset === "reel" && mediaType !== "video")) return json({ error: "unsupported_media_type" }, 415);
     if (!await hasValidMediaSignature(file)) return json({ error: "file_signature_mismatch" }, 415);
     if (isCover && mediaType !== "image") return json({ error: "cover_must_be_image" }, 400);
     if (isCover && !isPublic) return json({ error: "cover_must_be_public" }, 400);
 
     try {
-      const project = await env.DB.prepare("SELECT id, status FROM projects WHERE id = ?")
-        .bind(projectId).first<{ id: string; status: string }>();
-      if (!project) return json({ error: "project_not_found" }, 404);
+      if (!siteAsset) {
+        const project = await env.DB.prepare("SELECT id, status FROM projects WHERE id = ?")
+          .bind(projectId).first<{ id: string; status: string }>();
+        if (!project) return json({ error: "project_not_found" }, 404);
+      }
 
       const id = crypto.randomUUID();
-      const key = "projects/" + projectId + "/" + id + "." + extension;
+      const key = (siteAsset ? "site-assets/" + siteAsset + "/" : "projects/" + projectId + "/") + id + "." + extension;
       const encodedPath = key.split("/").map(encodeURIComponent).join("/");
       const bytes = new Uint8Array(await file.arrayBuffer());
       const githubUploadUrl =
@@ -1393,7 +1419,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
           "x-github-api-version": "2022-11-28",
         },
         body: JSON.stringify({
-          message: "Upload portfolio media " + id,
+          message: (siteAsset ? "Upload site media " : "Upload portfolio media ") + id,
           content: bytesToBase64(bytes),
           branch: "main",
         }),
@@ -1436,6 +1462,16 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
       const previewUrl = "https://raw.githubusercontent.com/prem-pk-dev/PHOTOGRAPHY-MEDIA/" +
         commitSha + "/" + encodedPath;
+      if (siteAsset) {
+        try {
+          await env.DB.prepare("INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id) VALUES (?, ?, 'site_asset_uploaded', 'site_asset', ?)")
+            .bind(crypto.randomUUID(), admin.id, id).run();
+        } catch {
+          // The file already exists in the public repository; give the owner its URL rather than requesting a duplicate upload.
+          return json({ ok: true, previewUrl, auditRecorded: false }, 201);
+        }
+        return json({ ok: true, previewUrl, auditRecorded: true }, 201);
+      }
       const statements = [
         env.DB.prepare(
           "INSERT INTO project_media (id, project_id, media_type, preview_url, original_key, alt_en, alt_hi, sort_order, is_public) " +

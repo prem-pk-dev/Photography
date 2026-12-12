@@ -229,3 +229,30 @@ test("an editor cannot publish a CMS draft or reach publication writes", async (
   assert.equal(db.writes.length, 0);
   assert.equal(db.reads.some(query => query.includes("UPDATE site_content SET published_json")), false);
 });
+
+test("owner can save GitHub-backed cover and direct showreel sources as drafts", async () => {
+  const db = authenticatedContentDb("owner");
+  const heroImageUrl = "https://raw.githubusercontent.com/prem-pk-dev/PHOTOGRAPHY-MEDIA/" + "a".repeat(40) + "/site-assets/hero/example.webp";
+  const reel1Url = "https://media-assets-4sb.pages.dev/videos/photography/photography-visual-story.mp4";
+  for (const [page, fields] of [
+    ["home", { heroImageUrl, heroImageAltEn: "Studio portrait" }],
+    ["showreel", { reel1Url, reel1TitleHi: "नई रील" }]
+  ] as const) {
+    const response = await worker.fetch(authenticatedContentRequest("/api/admin/content/save", { page, content: fields }), { DB: db });
+    assert.equal(response.status, 200);
+  }
+  assert.match(String(db.writes[0].values[1]), /site-assets\/hero/);
+  assert.match(String(db.writes[3].values[1]), /photography-visual-story/);
+});
+
+test("website media fields require the correct format from approved storage", async () => {
+  for (const [page, content] of [
+    ["home", { heroImageUrl: "https://example.test/photo.webp" }],
+    ["showreel", { reel1Url: "https://media-assets-4sb.pages.dev/images/photography/sample.webp" }]
+  ] as const) {
+    const db = authenticatedContentDb("owner");
+    const response = await worker.fetch(authenticatedContentRequest("/api/admin/content/save", { page, content }), { DB: db });
+    assert.equal(response.status, 400);
+    assert.equal(db.writes.length, 0);
+  }
+});

@@ -4,13 +4,13 @@ import { reels } from "./reels";
 import type { Language } from "./data";
 
 function ReelCard({ reel, language, pauseOthers }: {
-  reel: (typeof reels)[number];
+  reel: Omit<(typeof reels)[number], "poster"> & { poster?: string };
   language: Language;
   pauseOthers: (video: HTMLVideoElement) => void;
 }) {
   const [failed, setFailed] = useState(false);
   const hi = language === "hi";
-  const badge = reel.ai ? (hi ? "AI से बना नमूना" : "AI-generated sample") : (hi ? "दृश्य नमूना" : "Visual sample");
+  const badge = reel.ai ? (hi ? "AI से बना नमूना" : "AI-generated sample") : (hi ? "स्टूडियो रील" : "Studio reel");
   return <article className="reel-card">
     <div className="reel-screen">
       <video controls preload="none" playsInline poster={reel.poster} src={reel.url}
@@ -30,12 +30,20 @@ function ReelCard({ reel, language, pauseOthers }: {
   </article>;
 }
 
-export function Showreel({ language, featureOnly = false }: { language: Language; featureOnly?: boolean }) {
+export function Showreel({ language, featureOnly = false, content = {} }: { language: Language; featureOnly?: boolean; content?: Record<string, string> }) {
   const grid = useRef<HTMLDivElement>(null);
   const pauseOthers = (current: HTMLVideoElement) => grid.current?.querySelectorAll("video").forEach(video => {
     if (video !== current && !video.paused) video.pause();
   });
   return <div className={featureOnly ? "reels-grid reels-feature" : "reels-grid"} ref={grid}>
-    {(featureOnly ? reels.slice(0, 1) : reels).map(reel => <ReelCard key={reel.id} reel={reel} language={language} pauseOthers={pauseOthers} />)}
+    {(featureOnly ? reels.slice(0, 1) : reels).map((reel, index) => {
+      const key = "reel" + (index + 1);
+      const url = content[key + "Url"] || reel.url;
+      const known = reels.find(candidate => candidate.url === url);
+      const next = { ...reel, url, poster: known?.poster, ai: known?.ai ?? false,
+        title: { en: content[key + "TitleEn"] || known?.title.en || "Studio reel " + (index + 1),
+          hi: content[key + "TitleHi"] || known?.title.hi || "स्टूडियो रील " + (index + 1) } };
+      return <ReelCard key={reel.id + url} reel={next} language={language} pauseOthers={pauseOthers} />;
+    })}
   </div>;
 }
