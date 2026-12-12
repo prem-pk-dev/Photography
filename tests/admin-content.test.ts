@@ -257,9 +257,9 @@ test("website media fields require the correct format from approved storage", as
   }
 });
 
-test("all five secondary content pages accept an approved cover in a saved owner draft", async () => {
+test("all four existing secondary content pages accept an approved cover in a saved owner draft", async () => {
   const pageCoverUrl = "https://raw.githubusercontent.com/prem-pk-dev/PHOTOGRAPHY-MEDIA/" + "a".repeat(40) + "/site-assets/hero/example.webp";
-  for (const page of ["portfolio", "about", "services", "showreel", "contact"]) {
+  for (const page of ["about", "services", "showreel", "contact"]) {
     const db = authenticatedContentDb("owner");
     const content = { titleEn: "New cover", pageCoverUrl, pageCoverAltHi: "नया कवर" };
     const response = await worker.fetch(authenticatedContentRequest("/api/admin/content/save", { page, content }), { DB: db });

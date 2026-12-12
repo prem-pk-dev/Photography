@@ -738,6 +738,45 @@ function validatePageContent(page: string, raw: unknown): Record<string, string>
   return output;
 }
 
+// The deployed CMS has a CHECK constraint on page_slug in both tables.
+// Keep portfolio content in its own namespaced draft, published and revision settings
+// so it never changes the homepage or requires rebuilding existing production tables.
+const portfolioDraftKey = "cms.portfolio.draft";
+const portfolioPublishedKey = "cms.portfolio.published";
+const portfolioRevisionPrefix = "cms.portfolio.revision.";
+type SettingRow = { setting_key: string; setting_value: string; updated_at: string };
+type PortfolioRevision = { id: string; page_slug: "portfolio"; revision_status: "draft" | "published"; changed_by: string; content_json: string; created_at?: string };
+function missingPortfolioSettingsTable(error: unknown): boolean {
+  return error instanceof Error && /no such table:\s*(?:main\.)?site_settings\b/i.test(error.message);
+}
+async function portfolioSetting(db: D1Binding, key: string) {
+  try {
+    return await db.prepare("SELECT setting_key, setting_value, updated_at FROM site_settings WHERE setting_key = ?").bind(key).first<SettingRow>();
+  } catch (error) {
+    if (missingPortfolioSettingsTable(error)) return null;
+    throw error;
+  }
+}
+function writePortfolioSetting(db: D1Binding, key: string, value: string) {
+  return db.prepare(
+    "INSERT INTO site_settings (setting_key, setting_value, updated_at) VALUES (?, ?, datetime('now')) " +
+    "ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = excluded.updated_at"
+  ).bind(key, value);
+}
+async function writePortfolioContent(db: D1Binding, content: Record<string,string>, adminId: string, mode: "draft" | "published", action: string) {
+  const value = JSON.stringify(content);
+  const id = "portfolio:" + crypto.randomUUID();
+  const revision: PortfolioRevision = { id, page_slug: "portfolio", revision_status: mode, changed_by: adminId, content_json: value };
+  const statements = [
+    writePortfolioSetting(db, mode === "draft" ? portfolioDraftKey : portfolioPublishedKey, value),
+    writePortfolioSetting(db, portfolioRevisionPrefix + id, JSON.stringify(revision)),
+    db.prepare("INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id) VALUES (?, ?, ?, 'page', 'portfolio')")
+      .bind(crypto.randomUUID(), adminId, action),
+  ];
+  const result = await db.batch(statements);
+  if (result.some(item => !item.success)) throw new Error("portfolio_content_write_failed");
+}
+
 async function handleContentApi(request: Request, env: Env, url: URL): Promise<Response | null> {
   const path = url.pathname;
   if (path === "/api/content" && request.method === "GET") {
@@ -745,6 +784,10 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
     const page = url.searchParams.get("page") ?? "home";
     if (!Object.prototype.hasOwnProperty.call(CONTENT_FIELDS, page)) return json({ error: "invalid_page" }, 400);
     try {
+      if (page === "portfolio") {
+        const setting = await portfolioSetting(env.DB, portfolioPublishedKey);
+        return json({ page, content: setting ? JSON.parse(setting.setting_value) : {} });
+      }
       const row = await env.DB.prepare(
         "SELECT published_json, status FROM site_content WHERE page_slug = ?"
       ).bind(page).first<{ published_json: string; status: string }>();
@@ -763,7 +806,16 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
       const result = await env.DB.prepare(
         "SELECT page_slug, draft_json, published_json, status, updated_at, published_at FROM site_content ORDER BY page_slug"
       ).all();
-      return json({ pages: result.results ?? [] });
+      const [draft, published] = await Promise.all([
+        portfolioSetting(env.DB, portfolioDraftKey), portfolioSetting(env.DB, portfolioPublishedKey)
+      ]);
+      const pages = result.results ?? [];
+      if (draft || published) pages.push({
+        page_slug: "portfolio", draft_json: draft?.setting_value ?? published?.setting_value ?? "{}",
+        published_json: published?.setting_value ?? "{}", status: published && published.setting_value === draft?.setting_value ? "published" : "draft",
+        updated_at: draft?.updated_at ?? published?.updated_at, published_at: published?.updated_at ?? null
+      });
+      return json({ pages });
     } catch {
       return json({ error: "content_unavailable" }, 503);
     }
@@ -780,6 +832,19 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
       return json({ error: "invalid_limit", allowed: "1-30" }, 400);
     }
     try {
+      if (page === "portfolio") {
+        try {
+          const settings = await env.DB.prepare(
+          "SELECT setting_key, setting_value, updated_at FROM site_settings WHERE setting_key GLOB 'cms.portfolio.revision.*' ORDER BY updated_at DESC, rowid DESC LIMIT ?"
+        ).bind(limit).all<SettingRow>();
+        return json({ page, revisions: (settings.results ?? []).map(row => ({
+          ...(JSON.parse(row.setting_value) as PortfolioRevision), created_at: row.updated_at
+        })) });
+        } catch (error) {
+          if (missingPortfolioSettingsTable(error)) return json({ page, revisions: [] });
+          throw error;
+        }
+      }
       const result = await env.DB.prepare(
         "SELECT id, page_slug, revision_status, changed_by, created_at, content_json " +
         "FROM site_content_revisions WHERE page_slug = ? ORDER BY created_at DESC LIMIT ?"
@@ -798,6 +863,15 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
     const revisionId = cleanText(body?.revisionId, 80);
     if (!revisionId) return json({ error: "validation_failed" }, 400);
     try {
+      if (/^portfolio:[a-f0-9-]{36}$/.test(revisionId)) {
+        const row = await portfolioSetting(env.DB, portfolioRevisionPrefix + revisionId);
+        if (!row) return json({ error: "revision_not_found" }, 404);
+        const revision = JSON.parse(row.setting_value) as PortfolioRevision;
+        const content = validatePageContent("portfolio", JSON.parse(revision.content_json));
+        if (!content) return json({ error: "revision_invalid" }, 400);
+        await writePortfolioContent(env.DB, content, admin.id, "draft", "content_restored_as_draft");
+        return json({ ok: true, page: "portfolio", status: "draft", content });
+      }
       const revision = await env.DB.prepare(
         "SELECT id, page_slug, content_json FROM site_content_revisions WHERE id = ?"
       ).bind(revisionId).first<{ id: string; page_slug: string; content_json: string }>();
@@ -831,6 +905,11 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
     const page = url.searchParams.get("page") ?? "home";
     if (!Object.prototype.hasOwnProperty.call(CONTENT_FIELDS, page)) return json({ error: "invalid_page" }, 400);
     try {
+      if (page === "portfolio") {
+        const setting = await portfolioSetting(env.DB, portfolioDraftKey);
+        if (!setting) return json({ error: "draft_not_found" }, 404);
+        return json({ page, preview: true, content: JSON.parse(setting.setting_value) });
+      }
       const row = await env.DB.prepare(
         "SELECT draft_json FROM site_content WHERE page_slug = ?"
       ).bind(page).first<{ draft_json: string }>();
@@ -852,6 +931,10 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
     if (!content) return json({ error: "validation_failed", allowedPages: Object.keys(CONTENT_FIELDS) }, 400);
     const serialized = JSON.stringify(content);
     try {
+      if (page === "portfolio") {
+        await writePortfolioContent(env.DB, content, admin.id, "draft", "content_saved_draft");
+        return json({ ok: true, page, status: "draft" });
+      }
       await env.DB.prepare(
         "INSERT INTO site_content (page_slug, draft_json, status, updated_by, updated_at) VALUES (?, ?, 'draft', ?, datetime('now')) " +
         "ON CONFLICT(page_slug) DO UPDATE SET draft_json = excluded.draft_json, status = 'draft', updated_by = excluded.updated_by, updated_at = datetime('now')"
@@ -877,6 +960,14 @@ async function handleContentApi(request: Request, env: Env, url: URL): Promise<R
     const page = cleanText(body?.page, 20);
     if (!Object.prototype.hasOwnProperty.call(CONTENT_FIELDS, page)) return json({ error: "invalid_page" }, 400);
     try {
+      if (page === "portfolio") {
+        const setting = await portfolioSetting(env.DB, portfolioDraftKey);
+        if (!setting) return json({ error: "draft_not_found" }, 404);
+        const content = validatePageContent(page, JSON.parse(setting.setting_value));
+        if (!content) return json({ error: "validation_failed" }, 400);
+        await writePortfolioContent(env.DB, content, admin.id, "published", "content_published");
+        return json({ ok: true, page, status: "published" });
+      }
       const result = await env.DB.prepare(
         "UPDATE site_content SET published_json = draft_json, status = 'published', published_at = datetime('now'), updated_at = datetime('now'), updated_by = ? WHERE page_slug = ?"
       ).bind(admin.id, page).run();
