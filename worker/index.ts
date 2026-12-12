@@ -428,8 +428,8 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       if (path.endsWith("register")) {
         const fullName = cleanText(body?.fullName, 100);
         const phone = cleanText(body?.phone, 30);
-        const digits = phone.replace(/\\D/g, "").length;
-        if (fullName.length < 2 || !/^[+()\\d .-]{7,30}$/.test(phone) || digits < 7) {
+        const digits = phone.replace(/\D/g, "").length;
+        if (fullName.length < 2 || !/^[+()\d .-]{7,30}$/.test(phone) || digits < 7) {
           return json({ error: "validation_failed", requirements: "Name and valid phone number are required." }, 400);
         }
         const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -585,7 +585,7 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       const date = cleanText(body?.date,10);
       const start = cleanText(body?.startsAt,5);
       const end = cleanText(body?.endsAt,5);
-      if (!service || !isValidDate(date) || !date || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(start) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(end) || end <= start) {
+      if (!service || !isValidDate(date) || !date || !/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end) || end <= start) {
         return json({ error: "validation_failed" }, 400);
       }
       try {
