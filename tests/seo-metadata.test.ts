@@ -7,7 +7,7 @@ test("public routes have distinct canonical SEO metadata", () => {
     const metadata = getSeoMetadata(route, "en");
     assert.ok(metadata.title.includes("Golden Films"), route);
     assert.ok(metadata.description.length > 40, route);
-    assert.equal(metadata.canonical, "https://golden-films.pages.dev" + route);
+    assert.equal(metadata.canonical, "https://golden-films.pages.dev" + (route === "/" ? route : route + "/"));
     assert.equal(metadata.robots, "index,follow");
   }
 });
@@ -23,7 +23,7 @@ test("booking route describes its unavailable state without looking like a 404",
   const english = getSeoMetadata("/book", "en");
   assert.equal(english.title, "Booking temporarily unavailable — Golden Films");
   assert.match(english.description, /Online booking is temporarily unavailable/);
-  assert.equal(english.canonical, "https://golden-films.pages.dev/book");
+  assert.equal(english.canonical, "https://golden-films.pages.dev/book/");
   assert.equal(english.robots, "noindex,nofollow");
 
   const hindi = getSeoMetadata("/book/", "hi");

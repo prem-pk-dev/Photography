@@ -17,8 +17,9 @@ test("secondary page navigation closes after a route is selected", () => {
 });
 
 
-test("Hindi mobile navigation localizes the booking route label", () => {
-  assert.match(siteFrame, /"Book a slot": "स्लॉट बुक करें"/);
+test("public navigation uses a localized availability CTA instead of misleading booking", () => {
+  assert.match(siteFrame, /localizedPath\(availabilityPath, language\)/);
+  assert.match(siteFrame, /"उपलब्धता पूछें" : "Check availability"/);
 });
 
 

@@ -499,10 +499,12 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       ).bind(slotId).first<{ id: string; service_slug: string; slot_date: string }>();
       if (!slot) return json({ error: "slot_unavailable" }, 409);
       const id = crypto.randomUUID();
-      await env.DB.prepare(
+      const write = await env.DB.prepare(
         "INSERT INTO bookings (id,customer_id,slot_id,service_slug,customer_note,status) " +
-        "VALUES (?,?,?,?,?,'pending')"
-      ).bind(id, customer.id, slot.id, slot.service_slug, note).run();
+        "SELECT ?,?,s.id,s.service_slug,?,'pending' FROM booking_slots s " +
+        "WHERE s.id=? AND s.status='available' AND s.slot_date>=date('now')"
+      ).bind(id, customer.id, note, slot.id).run();
+      if ((write.meta?.changes ?? 0) !== 1) return json({ error: "slot_unavailable" }, 409);
       return json({ ok: true, booking: { id, status: "pending", slotDate: slot.slot_date }, message: "Request submitted. Your slot is not confirmed until Golden Films approves it." }, 201);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
@@ -525,7 +527,7 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
     } catch { return json({ error: "customer_bookings_unavailable" }, 503); }
   }
 
-  if (path.startsWith("/api/admin/booking") || path === "/api/admin/slots") {
+  if (["/api/admin/bookings", "/api/admin/bookings/status", "/api/admin/slots", "/api/admin/slots/status"].includes(path)) {
     if (!env.DB) return json({ error: "database_not_configured" }, 503);
     const admin = await currentAdmin(request, env);
     if (!admin) return json({ error: "unauthorized" }, 401);
@@ -605,10 +607,16 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       const status = cleanText(body?.status,20);
       if (!id || !["available","blocked"].includes(status)) return json({ error: "validation_failed" }, 400);
       try {
-        const active = await env.DB.prepare("SELECT COUNT(*) AS count FROM bookings WHERE slot_id=? AND status IN ('pending','confirmed')").bind(id).first<{count:number}>();
-        if (status === "blocked" && (active?.count ?? 0) > 0) return json({ error: "slot_has_active_booking" }, 409);
-        const update = await env.DB.prepare("UPDATE booking_slots SET status=? WHERE id=?").bind(status,id).run();
-        if ((update.meta?.changes ?? 0) !== 1) return json({ error: "slot_not_found" }, 404);
+        const update = await env.DB.prepare(
+          "UPDATE booking_slots SET status=? WHERE id=? " +
+          (status === "blocked" ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE slot_id=booking_slots.id AND status IN ('pending','confirmed'))" : "")
+        ).bind(status,id).run();
+        if ((update.meta?.changes ?? 0) !== 1) {
+          const existing = await env.DB.prepare("SELECT id FROM booking_slots WHERE id=?").bind(id).first<{id:string}>();
+          return existing && status === "blocked"
+            ? json({ error: "slot_has_active_booking" }, 409)
+            : json({ error: "slot_not_found" }, 404);
+        }
         return json({ ok: true, id, status });
       } catch { return json({ error: "booking_slot_update_unavailable" }, 503); }
     }

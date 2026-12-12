@@ -9,6 +9,7 @@ export interface SeoMetadata {
 }
 
 const ORIGIN = "https://golden-films.pages.dev";
+export const SHARE_IMAGE = "https://media-assets-4sb.pages.dev/images/photography/wedding/wedding-sunset-kiss.webp";
 
 const pageCopy: Record<string, { en: [string, string]; hi: [string, string] }> = {
   "/": {
@@ -65,7 +66,7 @@ export function getSeoMetadata(pathname: string, language: SiteLanguage = "en"):
     language === "hi" ? "माँगा गया पेज उपलब्ध नहीं है।" : "The requested page could not be found."
   ];
   const isPrivate = privateRoutes.has(path) || !known;
-  return { title, description, canonical: ORIGIN + path, language, robots: isPrivate ? "noindex,nofollow" : "index,follow" };
+  return { title, description, canonical: ORIGIN + (path === "/" || path.endsWith(".html") ? path : path + "/"), language, robots: isPrivate ? "noindex,nofollow" : "index,follow" };
 }
 
 function setMeta(attribute: "name" | "property", key: string, value: string): void {
@@ -90,6 +91,8 @@ export function applySeoMetadata(pathname: string, language: SiteLanguage = "en"
   setMeta("property", "og:url", metadata.canonical);
   setMeta("property", "og:locale", metadata.language === "hi" ? "hi_IN" : "en_IN");
   setMeta("name", "twitter:card", "summary_large_image");
+  setMeta("property", "og:image", SHARE_IMAGE);
+  setMeta("property", "og:image:alt", "Golden Films portfolio preview image");
   let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
   canonical.href = metadata.canonical;

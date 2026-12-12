@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "../src/publicRoutes.ts";
 
 const pages = readFileSync("src/Pages.tsx", "utf8");
 
 test("localizedPath preserves query parameters and adds or removes the selected language", () => {
-  const helper = pages.slice(pages.indexOf("function localizedPath"), pages.indexOf("function SiteFrame"));
-  assert.match(helper, /new URLSearchParams\(query\)/);
-  assert.match(helper, /params\.set\("lang", "hi"\)/);
-  assert.match(helper, /params\.delete\("lang"\)/);
+  assert.equal(localizedPath(availabilityPath, "hi"), "/contact/?lang=hi#enquiry");
+  assert.equal(localizedPath("/portfolio/?category=wedding&lang=hi#portfolio-projects", "en"), "/portfolio/?category=wedding#portfolio-projects");
+  assert.equal(portfolioCategoryPath("pre-wedding", "hi"), "/portfolio/?category=pre-wedding&lang=hi#portfolio-projects");
+  assert.equal(categoryMatches("wedding", "wedding-photography"), true);
+  assert.equal(categoryMatches("wedding", "portrait"), false);
+  assert.equal(categoryMatches("constructor", "undefined"), false);
 });
 
 test("public navigation keeps Hindi selected across home, portfolio, contact and services", () => {

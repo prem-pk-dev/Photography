@@ -21,3 +21,35 @@ test("available booking slots exclude dates before today", async () => {
   assert.deepEqual(await response.json(), { slots: [] });
   assert.match(executedSql, /s\.slot_date\s*>=\s*date\('now'\)/);
 });
+
+test("admin slot status dispatches to the existing authenticated handler", async () => {
+  let update = "";
+  let changes = 1;
+  const DB = {
+    prepare(query: string) {
+      return {
+        bind(..._values: unknown[]) { return this; },
+        async first<T>() {
+          return (query.includes("JOIN admin_users") ? {id:"owner",email:"owner@example.test",role:"owner"} : {id:"test-slot"}) as T;
+        },
+        async run() {
+          update = query;
+          return {success:true, meta:{changes}};
+        },
+        async all<T>() { return {success:true, results:[] as T[]}; },
+      };
+    },
+  };
+  const call = async (cookie = "") => worker.fetch(new Request("https://example.test/api/admin/slots/status", {
+    method: "POST", headers: {cookie, "content-type": "application/json", origin: "https://example.test"},
+    body: JSON.stringify({id:"test-slot",status:"blocked"}),
+  }), {DB});
+  assert.equal((await call()).status, 401);
+  assert.equal(update, "");
+  assert.equal((await call("__Host-gf_admin=synthetic-test-session")).status, 200);
+  assert.match(update, /NOT EXISTS.*pending.*confirmed/);
+  changes = 0;
+  const conflict = await call("__Host-gf_admin=synthetic-test-session");
+  assert.equal(conflict.status, 409);
+  assert.deepEqual(await conflict.json(), {error:"slot_has_active_booking"});
+});
