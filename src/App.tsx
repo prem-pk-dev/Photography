@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Aperture, ArrowDownRight, ArrowRight, Camera, Check, Clapperboard,
+  Aperture, ArrowDownRight, ArrowRight, CalendarDays, Camera, Check, Clapperboard, Play,
   Film, Image as ImageIcon, Languages, Menu, MessageCircle, Send, Sparkles,
   WandSparkles, X
 } from "lucide-react";
 import { categories, heroImage, projects, type Language, type PortfolioGroup } from "./data";
 import { applySeoMetadata } from "./seo";
-import { availabilityPath, localizedPath, portfolioCategoryPath } from "./publicRoutes";
+import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath } from "./bookingUi";
 
 const copy = {
@@ -16,7 +16,7 @@ const copy = {
     heroTitle: "Moments into timeless stories.",
     heroText: "Photography, cinematic films and thoughtful editing for the moments and brands that matter.",
     viewPortfolio: "Explore portfolio",
-    contactSunil: "Contact Sunil",
+    contactSunil: "Contact the studio",
     demo: "DEMO PORTFOLIO",
     sampleNotice: "Sample visuals are for layout preview only — they are not Sunil's real client work.",
     categoriesEyebrow: "EXPLORE OUR WORK",
@@ -32,7 +32,7 @@ const copy = {
     learnMore: "Explore category",
     aboutEyebrow: "THE CREATIVE BEHIND THE LENS",
     aboutTitle: "A story-led approach.",
-    aboutText: "Golden Films is the creative portfolio of Sunil, bringing photography, filmmaking, photo editing and video editing together. Sunil's personal bio and real project stories will be added after they are provided and approved.",
+    aboutText: "Golden Films brings photography, filmmaking and editing together. From the first brief to the final frame, the focus is on the people, details and atmosphere that make the story yours.",
     aboutPlaceholder: "Personal bio to be added",
     showreelEyebrow: "A MOVING PICTURE",
     showreelTitle: "Showreel preview",
@@ -73,7 +73,7 @@ const copy = {
     heroTitle: "पलों को यादगार कहानियों में बदलें।",
     heroText: "खास पलों और ब्रांड्स के लिए फोटोग्राफी, सिनेमैटिक फिल्में और बेहतरीन एडिटिंग।",
     viewPortfolio: "पोर्टफोलियो देखें",
-    contactSunil: "सुनील से संपर्क करें",
+    contactSunil: "स्टूडियो से संपर्क करें",
     demo: "डेमो पोर्टफोलियो",
     sampleNotice: "ये नमूना तस्वीरें केवल वेबसाइट के प्रीव्यू के लिए हैं — ये सुनील के वास्तविक क्लाइंट प्रोजेक्ट नहीं हैं।",
     categoriesEyebrow: "हमारा काम देखें",
@@ -89,7 +89,7 @@ const copy = {
     learnMore: "कैटेगरी देखें",
     aboutEyebrow: "कैमरे के पीछे की रचनात्मकता",
     aboutTitle: "हर कहानी को समझकर बनाया गया काम।",
-    aboutText: "Golden Films, सुनील का क्रिएटिव पोर्टफोलियो है, जिसमें फोटोग्राफी, फिल्ममेकिंग, फोटो एडिटिंग और वीडियो एडिटिंग शामिल हैं। सुनील का वास्तविक परिचय और प्रोजेक्ट कहानियाँ जानकारी मिलने और मंजूरी के बाद जोड़ी जाएँगी।",
+    aboutText: "गोल्डन फिल्म्स फोटोग्राफी, फिल्ममेकिंग और एडिटिंग को साथ लाता है। पहली बातचीत से आखिरी फ्रेम तक हम उन चेहरों, बारीकियों और माहौल पर ध्यान देते हैं जो कहानी को आपका बनाते हैं।",
     aboutPlaceholder: "व्यक्तिगत परिचय बाद में जोड़ा जाएगा",
     showreelEyebrow: "चलती तस्वीरों की कहानी",
     showreelTitle: "शो-रील प्रीव्यू",
@@ -126,6 +126,11 @@ const copy = {
   }
 } as const;
 
+type HomepageProject = {
+  id: string; slug: string; category_slug: string; cover_image_url: string;
+  title_en?: string; title_hi?: string;
+};
+
 const groupForFilter: Array<PortfolioGroup | "all"> = ["all", "photography", "videography", "editing"];
 const services = [
   { id: "photography", icon: Camera, title: { en: "Photography", hi: "फोटोग्राफी" }, detail: { en: "Weddings, pre-weddings, portraits, events, fashion and products.", hi: "शादी, प्री-वेडिंग, पोर्ट्रेट, इवेंट, फैशन और प्रोडक्ट शूट।" } },
@@ -142,6 +147,19 @@ export default function App() {
   const [language, setLanguage] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [published, setPublished] = useState<HomepageProject[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/projects?limit=3", { signal: controller.signal })
+      .then(async response => response.ok ? await response.json() as { projects?: HomepageProject[] } : null)
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.projects)) {
+          setPublished(data.projects.filter(item => item.cover_image_url).slice(0, 3));
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const [siteContent, setSiteContent] = useState<Record<string, string>>({});
   const isDraftPreview = new URLSearchParams(window.location.search).get("preview") === "1";
   useEffect(() => { applySeoMetadata("/", language); }, [language]);
@@ -185,7 +203,6 @@ export default function App() {
     <div className="site-shell public-shell public-home">
       <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
       {isDraftPreview && <div className="demo-banner">Draft preview — unpublished homepage content</div>}
-      <div className="demo-banner"><Sparkles size={14} /> {t.sampleNotice}</div>
       <header className="site-header">
         <a className="brand" href="#home" aria-label="Golden Films home">
           <span className="brand-mark"><Aperture size={28} strokeWidth={1.6} /></span>
@@ -207,7 +224,7 @@ export default function App() {
             <span aria-hidden="true">/</span>
             <button type="button" className={language === "hi" ? "active" : ""} onClick={() => setLanguage("hi")} aria-pressed={language === "hi"}>हिंदी</button>
           </div>
-          <a className="button button-gold header-cta" href={localizedPath(availabilityPath, language)}>{language === "hi" ? "उपलब्धता पूछें" : "Check availability"}<ArrowRight size={15} /></a>
+          <a className="button button-gold header-cta" href={localizedPath(bookingPath, language)}>{language === "hi" ? "स्लॉट देखें" : "Check dates"}<ArrowRight size={15} /></a>
         </div>
       </header>
 
@@ -216,25 +233,18 @@ export default function App() {
           <div className="hero-copy">
             <p className="eyebrow"><span />{t.eyebrow}</p>
             <h1>{t.heroTitle}</h1>
-            <p className="hero-services">Photography <b>·</b> Videography <b>·</b> Photo Editing <b>·</b> Video Editing</p>
             <p className="hero-description">{t.heroText}</p>
             <div className="hero-buttons">
-              <a className="button button-gold" href="#categories">{t.viewPortfolio}<ArrowDownRight size={17} /></a>
-              <a className="button button-outline" href={localizedPath(bookingPath, language)}><MessageCircle size={16} />{language === "hi" ? "स्लॉट का अनुरोध करें" : "Request a slot"}</a>
+              <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "उपलब्ध स्लॉट देखें" : "See available dates"}</a>
+              <a className="button button-outline" href="#featured">{t.viewPortfolio}<ArrowDownRight size={17} /></a>
             </div>
-            <div className="hero-facts">
-              <div><strong>14</strong><span>{language === "en" ? "Portfolio categories" : "पोर्टफोलियो कैटेगरी"}</span></div>
-              <div><strong>04</strong><span>{language === "en" ? "Core creative services" : "मुख्य क्रिएटिव सेवाएँ"}</span></div>
-              <div><strong>EN <i>·</i> हिं</strong><span>{language === "en" ? "Bilingual experience" : "दो भाषाओं में वेबसाइट"}</span></div>
-            </div>
+            <a className="hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
           </div>
-          <div className="hero-visual">
+          <figure className="hero-visual">
             <img src={heroImage} alt={language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज"} fetchPriority="high" width={1536} height={1024} />
             <div className="hero-image-shade" />
-            <div className="hero-image-note"><span>{t.demo}</span><small>{language === "en" ? "Sample wedding story" : "शादी की नमूना कहानी"}</small></div>
-
-          </div>
-          <div className="hero-bottom-line"><span /> {language === "en" ? "Visual stories for moments that matter" : "खास पलों के लिए विजुअल कहानियाँ"} <ArrowRight size={14} /></div>
+            <figcaption className="hero-image-note"><span>{language === "en" ? "SAMPLE IMAGE" : "नमूना तस्वीर"}</span><small>{language === "en" ? "The last light" : "ढलती रोशनी"}</small></figcaption>
+          </figure>
         </section>
 
         <section className="service-strip section-wrap" aria-label="Creative services">
@@ -269,16 +279,27 @@ export default function App() {
               </article>
             ))}
           </div>
-          <div className="categories-footnote"><ImageIcon size={15} /> {language === "en" ? "All imagery in this preview is sample content and can be replaced in the future admin panel." : "इस प्रीव्यू की सभी तस्वीरें नमूना सामग्री हैं; भविष्य में Admin Panel से इन्हें बदला जा सकेगा।"}</div>
+          <div className="categories-footnote"><ImageIcon size={15} /> {language === "en" ? "Category cover images are samples. Published projects are shown separately." : "कैटेगरी की कवर तस्वीरें नमूने हैं। प्रकाशित प्रोजेक्ट अलग दिखाए गए हैं।"}</div>
         </section>
 
         <section className="featured-section section-wrap" id="featured">
           <div className="section-heading">
-            <div><p className="eyebrow">{t.featuredEyebrow}</p><h2>{t.featuredTitle}</h2><p className="section-subtitle">{t.featuredText}</p></div>
-            <button type="button" className="text-link text-button" onClick={() => jumpToCategories("all")}>{language === "en" ? "Browse all categories" : "सभी कैटेगरी देखें"} <ArrowRight size={16} /></button>
+            <div><p className="eyebrow">{t.featuredEyebrow}</p><h2>{published.length ? (language === "hi" ? "प्रकाशित प्रोजेक्ट" : "Selected projects") : t.featuredTitle}</h2>
+              <p className="section-subtitle">{published.length ? (language === "hi" ? "गोल्डन फिल्म्स की प्रकाशित गैलरी से।" : "From the Golden Films portfolio.") : (language === "hi" ? "ये नमूना तस्वीरें हैं, क्लाइंट का काम नहीं।" : "A sample gallery, not client work.")}</p></div>
+            <a className="text-link" href={localizedPath("/portfolio/#portfolio-projects", language)}>{language === "en" ? "View full gallery" : "पूरी गैलरी देखें"} <ArrowRight size={16} /></a>
           </div>
           <div className="featured-grid">
-            {projects.filter((project) => project.featured).map((project, index) => (
+            {published.length > 0 ? published.map((project, index) => {
+              const title = (language === "hi" ? project.title_hi : project.title_en) || project.title_en || project.slug;
+              const category = categories.find(item => categoryMatches(item.id, project.category_slug));
+              return <article className={`project-card project-card-${index + 1}`} key={project.id}>
+                <a className="project-image" href={category ? portfolioCategoryPath(category.id, language) : localizedPath("/portfolio/#portfolio-projects", language)} aria-label={title}>
+                  <img src={project.cover_image_url} alt={title} loading="lazy" decoding="async" />
+                  <span className="project-index" aria-hidden="true">0{index + 1}</span>
+                </a>
+                <div className="project-card-copy"><p>{category?.title[language] || project.category_slug.replaceAll("-", " ")}</p><h3>{title}</h3></div>
+              </article>;
+            }) : projects.filter((project) => project.featured).map((project, index) => (
               <article className={`project-card project-card-${index + 1}`} key={project.id}>
                 <div className="project-image">
                   <img src={project.image} alt={project.imageAlt[language]} loading="lazy" />
@@ -310,11 +331,10 @@ export default function App() {
           <div className="about-visual">
             <img src="https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&w=1100&q=82" alt={language === "en" ? "Photographer at work — demo image" : "काम करते फोटोग्राफर — डेमो इमेज"} loading="lazy" />
             <span className="about-stamp"><Aperture size={22} /><span>GOLDEN<br />FILMS</span></span>
-            <p className="about-caption">{t.aboutPlaceholder}</p>
+            <p className="about-caption">{language === "hi" ? "स्टूडियो की नमूना तस्वीर" : "Studio sample image"}</p>
           </div>
           <div className="about-copy">
             <p className="eyebrow">{t.aboutEyebrow}</p><h2>{t.aboutTitle}</h2><p>{t.aboutText}</p>
-            <div className="about-signature"><span className="signature-mark">S.</span><span><strong>Sunil</strong><small>{language === "en" ? "Photographer · Videographer · Editor" : "फोटोग्राफर · वीडियोग्राफर · एडिटर"}</small></span></div>
             <button type="button" className="button button-outline" onClick={() => document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" })}>{t.contactSunil}<ArrowRight size={16} /></button>
           </div>
         </section>
@@ -327,7 +347,7 @@ export default function App() {
             {showreelVideos.map((video) => (
               <article className="showreel-card" key={video.id}>
                 <div className="showreel-image">
-                  <video controls preload="metadata" playsInline aria-label={video.title[language]}>
+                  <video controls preload="none" playsInline poster={heroImage} aria-label={video.title[language]}>
                     <source src={video.url} type="video/mp4" />
                     {language === "en" ? "Your browser does not support HTML video." : "आपका ब्राउज़र HTML वीडियो सपोर्ट नहीं करता।"}
                   </video>
@@ -340,6 +360,13 @@ export default function App() {
           </div>
         </section>
 
+        <aside className="studio-callout section-wrap" aria-labelledby="studio-callout-title">
+          <div><p className="eyebrow"><span />{language === "hi" ? "बुकिंग" : "STUDIO BOOKINGS"}</p>
+            <h2 id="studio-callout-title">{language === "hi" ? "आपकी अगली कहानी कब है?" : "When is your next story?"}</h2>
+            <p>{language === "hi" ? "खाली स्लॉट देखें और अनुरोध भेजें। स्टूडियो मंज़ूरी के बाद बुकिंग पक्की करेगा।" : "See available dates and request a slot. The studio will confirm your booking after review."}</p>
+          </div>
+          <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "स्लॉट देखें" : "View booking calendar"}<ArrowRight size={16} /></a>
+        </aside>
         <section className="contact-section section-wrap" id="contact">
           <div className="contact-copy">
             <p className="eyebrow">{t.contactEyebrow}</p><h2>{t.contactTitle}</h2><p>{t.contactText}</p>
@@ -359,7 +386,7 @@ export default function App() {
         <div className="footer-brand"><a className="brand" href="#home"><span className="brand-mark"><Aperture size={25} /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a><p>{t.footerLine}</p><span className="footer-demo"><Sparkles size={13} /> {t.demo}</span></div>
         <div className="footer-column"><h3>{t.quickLinks}</h3><a href="#home">{t.nav[0]}</a><a href={localizedPath("/portfolio/", language)}>{t.nav[1]}</a><a href="#featured">{t.featuredTitle}</a><a href="#about">{t.nav[3]}</a></div>
         <div className="footer-column"><h3>{t.services}</h3>{services.map((item) => <button type="button" key={item.id} onClick={() => jumpToCategories(item.id.includes("editing") ? "editing" : item.id as PortfolioGroup)}>{item.title[language]}</button>)}</div>
-        <div className="footer-column"><h3>{t.contact}</h3><a href={localizedPath(availabilityPath, language)}>{t.contactSunil}</a><a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a><a href="tel:+918949800427">Call us</a><a href="mailto:prem92006@gmail.com">prem92006@gmail.com</a><span className="footer-muted">{language === "en" ? "Contact details are temporary and can be updated later." : "ये संपर्क विवरण अभी अस्थायी हैं और बाद में बदले जा सकते हैं।"}</span></div>
+        <div className="footer-column"><h3>{t.contact}</h3><a href={localizedPath(availabilityPath, language)}>{t.contactSunil}</a><a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a><a href="tel:+918949800427">Call us</a><a href="mailto:prem92006@gmail.com">prem92006@gmail.com</a></div>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} Golden Films</span><span>{t.allRights}</span><a href="#home">Back to top ↑</a></div>
       </footer>
     </div>
