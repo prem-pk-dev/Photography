@@ -2,23 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Aperture, ArrowLeft, ArrowRight, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X } from "lucide-react";
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
+import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 
 const nav = [
-  ["Home", "/"], ["Portfolio", "/portfolio"], ["Services", "/services"],
-  ["About", "/about"], ["Showreel", "/showreel"], ["Contact", "/contact"], ["Book a slot", "/book"]
+  ["Home", "/"], ["Portfolio", "/portfolio/"], ["Services", "/services/"],
+  ["About", "/about/"], ["Showreel", "/showreel/"], ["Contact", "/contact/"]
 ];
 
 function getSiteLanguage(): "en" | "hi" {
   return new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en";
-}
-
-function localizedPath(path: string, language: "en" | "hi"): string {
-  const [pathname, query = ""] = path.split("?");
-  const params = new URLSearchParams(query);
-  if (language === "hi") params.set("lang", "hi");
-  else params.delete("lang");
-  const search = params.toString();
-  return search ? pathname + "?" + search : pathname;
 }
 
 function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: string; children: React.ReactNode }) {
@@ -29,7 +21,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   nextParams.set("lang", language === "en" ? "hi" : "en");
   const languageHref = window.location.pathname + "?" + nextParams.toString();
   const labels: Record<string, string> = language === "hi"
-    ? { Home: "होम", Portfolio: "पोर्टफोलियो", Services: "सेवाएँ", About: "परिचय", Showreel: "शो-रील", Contact: "संपर्क", "Book a slot": "स्लॉट बुक करें" }
+    ? { Home: "होम", Portfolio: "पोर्टफोलियो", Services: "सेवाएँ", About: "परिचय", Showreel: "शो-रील", Contact: "संपर्क" }
     : {};
   const translatedEyebrow = language === "hi" ? ({
     "THE CREATIVE BEHIND THE LENS": "कैमरे के पीछे की रचनात्मकता",
@@ -39,7 +31,10 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
     "SELECTED STORIES": "चुनी हुई कहानियाँ",
     "CUSTOMER BOOKING": "ग्राहक बुकिंग"
   } as Record<string, string>)[eyebrow] || eyebrow : eyebrow;
-  return <div className="site-shell">
+  const current = window.location.pathname.replace(/\/$/, "") || "/";
+  const publicPage = !["/admin", "/login", "/register"].includes(current);
+  return <div className={publicPage ? "site-shell public-shell" : "site-shell admin-shell"}>
+    <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
     <header className="site-header">
       <a className="brand" href={localizedPath("/", language)} aria-label={language === "hi" ? "गोल्डन फिल्म्स होम" : "Golden Films home"}>
         <span className="brand-mark"><Aperture size={28} strokeWidth={1.6} /></span>
@@ -56,15 +51,15 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
         {menuOpen ? <X size={22} /> : <Menu size={22} />}
       </button>
       <nav id="site-navigation" className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label={language === "hi" ? "मुख्य नेविगेशन" : "Main navigation"}>
-        {nav.map(([label, href]) => <a key={href} href={localizedPath(href, language)} onClick={() => setMenuOpen(false)}>{labels[label] || label}</a>)}
+        {nav.map(([label, href]) => <a key={href} href={localizedPath(href, language)} aria-current={current === (href.replace(/\/$/, "") || "/") ? "page" : undefined} onClick={() => setMenuOpen(false)}>{labels[label] || label}</a>)}
       </nav>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <a className="button button-outline" href={languageHref} lang={language === "en" ? "hi" : "en"} aria-label={language === "en" ? "हिंदी में देखें" : "View in English"}>{language === "en" ? "हिंदी" : "English"}</a>
-        <a className="button button-gold header-cta" href={localizedPath("/contact", language)}>{language === "hi" ? "संपर्क करें" : "Contact"} <ArrowRight size={15} /></a>
+        <a className="button button-gold header-cta" href={localizedPath(availabilityPath, language)}>{language === "hi" ? "उपलब्धता पूछें" : "Check availability"} <ArrowRight size={15} /></a>
       </div>
     </header>
     {params.get("preview") === "1" && <div className="demo-banner">{language === "hi" ? "ड्राफ़्ट प्रीव्यू — अप्रकाशित पेज सामग्री" : "Draft preview — unpublished page content"}</div>}
-    <main className="section-wrap" style={{ minHeight: "68vh", paddingTop: "64px", paddingBottom: "80px" }}>
+    <main id="main-content" tabIndex={-1} className="section-wrap inner-page">
       <p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1>{children}
       <p style={{ marginTop: 48 }}><a className="button button-outline" href={localizedPath("/", language)}><ArrowLeft size={16} />{language === "hi" ? "होम पर वापस जाएँ" : "Back to Home"}</a></p>
     </main>
@@ -627,7 +622,7 @@ function ContactContentPage() {
       <article className="service-card"><h3>WhatsApp</h3><a className="text-link" href="https://wa.me/918949800427" target="_blank" rel="noopener noreferrer">+91 89498 00427</a></article>
       <article className="service-card"><h3>{language === "hi" ? "ईमेल" : "Email"}</h3><a className="text-link" href="mailto:prem92006@gmail.com">prem92006@gmail.com</a></article>
     </div>
-    <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "प्रोजेक्ट पूछताछ · WHATSAPP" : "PROJECT ENQUIRY · WHATSAPP"}</p><h2>{language === "hi" ? "अपनी पूछताछ तैयार करें।" : "Prepare your enquiry."}</h2><form className="enquiry-form service-card" onSubmit={submit}>
+    <section id="enquiry" className="page-section enquiry-panel"><p className="eyebrow"><span/> {language === "hi" ? "प्रोजेक्ट पूछताछ · WHATSAPP" : "PROJECT ENQUIRY · WHATSAPP"}</p><h2>{language === "hi" ? "अपनी पूछताछ तैयार करें।" : "Prepare your enquiry."}</h2><form className="enquiry-form service-card" onSubmit={submit}>
       <label>{language === "hi" ? "नाम" : "Name"}<input name="name" required maxLength={120} autoComplete="name"/></label>
       <label>{language === "hi" ? "ईमेल" : "Email"}<input name="email" type="email" maxLength={254} autoComplete="email"/></label>
       <label>{language === "hi" ? "फोन / WhatsApp" : "Phone / WhatsApp"}<input name="phone" type="tel" maxLength={40} autoComplete="tel"/></label>
@@ -1298,7 +1293,7 @@ function CustomerBookingPage() {
     const r = await fetch("/api/customer/bookings",{credentials:"same-origin",cache:"no-store"});
     if(r.ok){const d=await r.json() as {bookings:CustomerBooking[]};setBookings(d.bookings||[]);}
   };
-  useEffect(()=>{fetch("/api/customer/session",{credentials:"same-origin"}).then(async r=>r.ok?r.json():null).then(async d=>{if(d?.customer){setCustomer(d.customer);await loadBookings();}}).catch(()=>undefined);},[]);
+  useEffect(()=>{if(!serviceReady)return;fetch("/api/customer/session",{credentials:"same-origin"}).then(async r=>r.ok?r.json():null).then(async d=>{if(d?.customer){setCustomer(d.customer);await loadBookings();}}).catch(()=>undefined);},[serviceReady]);
   useEffect(()=>{if(!customer)return;fetch("/api/booking/slots?service="+encodeURIComponent(service)+"&from="+from+"&to="+to,{cache:"no-store"}).then(async r=>r.ok?r.json():{slots:[]}).then(d=>{setSlots(d.slots||[]);setSlotId("");}).catch(()=>setSlots([]));},[customer,service,from]);
   const auth = async (e:FormEvent<HTMLFormElement>) => {
     e.preventDefault();setBusy(true);setNotice("");
@@ -1324,6 +1319,7 @@ function CustomerBookingPage() {
   if(!serviceReady) return <SiteFrame eyebrow={unavailableCopy.eyebrow} title={unavailableCopy.title}>
     <div className="service-card" style={{maxWidth:720}}>
       <p className="section-subtitle">{unavailableCopy.description}</p>
+      <p><a className="button button-gold" href={localizedPath(availabilityPath, language)}>{language === "hi" ? "उपलब्धता पूछें" : "Check availability"} <ArrowRight size={15}/></a></p>
       <div className="contact-methods" style={{marginTop:24}}>
         <a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a>
         <a href="tel:+918949800427">Call +91 89498 00427</a>
@@ -1367,12 +1363,32 @@ function AdminBookingManager() {
   const [service,setService]=useState("photography");
   const [date,setDate]=useState(new Date(Date.now()+86400000).toISOString().slice(0,10));
   const [start,setStart]=useState("10:00");const [end,setEnd]=useState("11:00");
-  const [note,setNote]=useState("");const [message,setMessage]=useState("");
+  const [notes,setNotes]=useState<Record<string,string>>({});const [message,setMessage]=useState("");
+  const [bookingSetup,setBookingSetup]=useState<"checking"|"ready"|"pending"|"unavailable">("checking");
   const reload=async()=>{const [b,s]=await Promise.all([fetch("/api/admin/bookings",{credentials:"same-origin"}),fetch("/api/admin/slots",{credentials:"same-origin"})]);if(!b.ok||!s.ok)throw new Error("Booking admin API unavailable");const bd=await b.json();const sd=await s.json();setBookings(bd.bookings||[]);setSlots(sd.slots||[]);};
-  useEffect(()=>{void reload().catch(e=>setMessage(e.message));},[]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/api/ready",{cache:"no-store",signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok)throw new Error("Booking readiness is unavailable");
+        const data=await response.json() as {readiness?:string;capabilities?:{customerBooking?:boolean}};
+        if(data.readiness!=="ready")throw new Error("Booking readiness is unavailable");
+        if(data.capabilities?.customerBooking!==true){setBookingSetup("pending");return;}
+        setBookingSetup("ready");await reload();
+      })
+      .catch(error=>{if(!controller.signal.aborted){setBookingSetup("unavailable");setMessage(error.message);}});
+    return ()=>controller.abort();
+  },[]);
   const addSlot=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setMessage("");try{const r=await fetch("/api/admin/slots",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({serviceSlug:service,date,startsAt:start,endsAt:end})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Slot creation failed");setMessage("Slot added.");await reload();}catch(e){setMessage(e instanceof Error?e.message:"Slot creation failed.");}};
-  const change=async(id:string,status:string)=>{try{const r=await fetch("/api/admin/bookings/status",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({id,status,adminNote:note})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Status update failed");setNote("");setMessage("Booking updated.");await reload();}catch(e){setMessage(e instanceof Error?e.message:"Update failed.");}};
+  const change=async(id:string,status:string)=>{try{const r=await fetch("/api/admin/bookings/status",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({id,status,adminNote:notes[id]||""})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Status update failed");setNotes(previous=>({...previous,[id]:""}));setMessage("Booking updated.");await reload();}catch(e){setMessage(e instanceof Error?e.message:"Update failed.");}};
   const block=async(id:string,status:string)=>{try{const r=await fetch("/api/admin/slots/status",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({id,status})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Slot update failed");await reload();}catch(e){setMessage(e instanceof Error?e.message:"Slot update failed.");}};
+  if(bookingSetup!=="ready")return <section className="page-section">
+    <p className="eyebrow"><span/>CUSTOMER BOOKINGS</p><h2>Booking setup</h2>
+    <article className="service-card" role="status">
+      <h3>{bookingSetup==="checking"?"Checking availability":bookingSetup==="pending"?"Online booking is not yet enabled":"Booking setup could not be checked"}</h3>
+      <p>{bookingSetup==="pending"?"The booking database is not ready in this environment. The public WhatsApp enquiry flow remains available, and other admin features are unaffected.":bookingSetup==="unavailable"?message:"Please wait."}</p>
+    </article>
+  </section>;
   return <section className="page-section"><p className="eyebrow"><span/>CUSTOMER BOOKINGS</p><h2>Manual slot management</h2>
     <article className="service-card"><h3>Create an available slot</h3><form className="enquiry-form" onSubmit={addSlot}>
       <label>Service<select value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
@@ -1383,8 +1399,8 @@ function AdminBookingManager() {
     <h3 style={{marginTop:28}}>Booking requests</h3>
     {bookings.length===0?<p className="section-subtitle">No booking requests yet.</p>:bookings.map(b=><article className="service-card" key={b.id} style={{marginTop:14}}>
       <p className="eyebrow">{b.status.toUpperCase()} · {b.service_slug}</p><h3>{b.full_name}</h3><p>{b.email} · {b.phone}</p><p>{b.slot_date} · {b.starts_at}–{b.ends_at}</p>{b.customer_note&&<p>{b.customer_note}</p>}
-      <label>Admin note<input value={note} onChange={e=>setNote(e.target.value)} maxLength={1000} placeholder="Optional response note"/></label>
-      <div className="filter-row" style={{marginTop:12}}>{b.status==="pending"?<><button className="button button-gold" onClick={()=>void change(b.id,"confirmed")}>Confirm</button><button className="button button-outline" onClick={()=>void change(b.id,"rejected")}>Reject</button></>:<button className="button button-outline" onClick={()=>void change(b.id,"cancelled")}>Cancel booking</button>}</div>
+      <label>Customer-visible response<input value={notes[b.id]??""} onChange={e=>{const value=e.target.value;setNotes(previous=>({...previous,[b.id]:value}));}} maxLength={1000} placeholder="Optional response note"/></label>
+      <div className="filter-row" style={{marginTop:12}}>{b.status==="pending"?<><button className="button button-gold" onClick={()=>void change(b.id,"confirmed")}>Confirm</button><button className="button button-outline" onClick={()=>void change(b.id,"rejected")}>Reject</button></>:b.status==="confirmed"?<><button className="button button-outline" onClick={()=>void change(b.id,"completed")}>Mark complete</button><button className="button button-outline" onClick={()=>void change(b.id,"cancelled")}>Cancel booking</button></>:null}</div>
     </article>)}
     <h3 style={{marginTop:28}}>Available slots</h3>
     {slots.map(s=><article className="service-card" key={s.id} style={{marginTop:10,display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>{s.service_slug} · {s.slot_date} · {s.starts_at}–{s.ends_at} · {s.status} · {s.active_requests} active</span>{s.status==="available"?<button className="button button-outline" onClick={()=>void block(s.id,"blocked")}>Block</button>:<button className="button button-outline" onClick={()=>void block(s.id,"available")}>Unblock</button>}</article>)}
@@ -1403,39 +1419,53 @@ function PortfolioPageContent() {
   const language = getSiteLanguage();
   const [liveProjects, setLiveProjects] = useState<PublicProject[]>([]);
   const [liveMedia, setLiveMedia] = useState<PublicProjectMedia[]>([]);
-  const [filter, setFilter] = useState("all");
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const requested = new URLSearchParams(window.location.search).get("category");
+  const selected = categories.find(item => item.id === requested);
+  useEffect(() => {
+    if (window.location.hash !== "#portfolio-projects") return;
+    const frame = requestAnimationFrame(() => document.getElementById("portfolio-projects")?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const groupLabels: Record<string, string> = language === "hi"
     ? { photography: "फोटोग्राफी", videography: "वीडियोग्राफी", editing: "एडिटिंग" }
     : { photography: "Photography", videography: "Videography", editing: "Editing" };
   useEffect(() => {
     let active = true;
     fetch("/api/projects?limit=48", { cache: "no-store" })
-      .then(async response => response.ok ? response.json() as Promise<{ projects?: PublicProject[]; media?: PublicProjectMedia[] }> : null)
+      .then(async response => { if (!response.ok) throw new Error("portfolio_unavailable"); return response.json() as Promise<{ projects?: PublicProject[]; media?: PublicProjectMedia[] }>; })
       .then(data => {
         if (!active || !data) return;
         setLiveProjects(data.projects ?? []);
         setLiveMedia(data.media ?? []);
+        setLoadState("ready");
       })
-      .catch(() => undefined);
+      .catch(() => { if (active) setLoadState("error"); });
     return () => { active = false; };
   }, []);
-  const visibleProjects = filter === "all" ? liveProjects : liveProjects.filter(project => project.category_slug === filter);
+  const visibleProjects = selected ? liveProjects.filter(project => categoryMatches(selected.id, project.category_slug)) : liveProjects;
+  const publishedImages = new Set(visibleProjects.map(project => project.cover_image_url));
+  const sampleProjects = projects.filter(project => !publishedImages.has(project.image) && (selected ? project.category.en === selected.title.en : project.featured));
   const categoryTitle = (slug: string) => {
-    const category = categories.find(item => item.id === slug || item.id === slug.replace(/-/g, ""));
+    const category = categories.find(item => categoryMatches(item.id, slug));
     return category ? category.title[language] : slug.replaceAll("-", " ");
   };
   return <SiteFrame eyebrow="SELECTED STORIES" title={language === "hi" ? "पोर्टफोलियो" : "Portfolio"}>
     <p className="section-subtitle">{language === "hi" ? "पोर्टफोलियो की कैटेगरी और प्रकाशित प्रोजेक्ट देखें। स्वीकृत वास्तविक काम से बदले जाने तक नमूना कार्ड को डेमो के रूप में चिह्नित रखा गया है।" : "Browse portfolio categories and published projects. Sample cards remain labelled demo content until replaced by approved work."}</p>
     <div className="category-grid">{categories.map(item => <article className="category-card" key={item.id}>
-      <a className="category-image" href={localizedPath("/contact", language)}><img src={item.image} alt={item.imageAlt[language]} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span></a>
+      <a className="category-image gallery-link" href={portfolioCategoryPath(item.id, language)} aria-label={item.title[language]} aria-current={selected?.id === item.id ? "location" : undefined}><img src={item.image} alt={item.imageAlt[language]} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span><span className="category-open" aria-hidden="true"><ArrowRight size={17}/></span></a>
       <div className="category-card-copy"><h3>{item.title[language]}</h3><p>{groupLabels[item.group]}</p></div>
     </article>)}</div>
-    {liveProjects.length > 0 ? <>
-      <h2 style={{ marginTop: 48 }}>{language === "hi" ? "प्रकाशित प्रोजेक्ट" : "Published projects"}</h2>
-      <div className="filter-row" style={{ marginTop: 16 }}>
-        <button type="button" className={"filter-chip" + (filter === "all" ? " active" : "")} onClick={() => setFilter("all")}>{language === "hi" ? "सभी प्रोजेक्ट" : "All projects"}</button>
-        {Array.from(new Set(liveProjects.map(project => project.category_slug))).map(slug => <button key={slug} type="button" className={"filter-chip" + (filter === slug ? " active" : "")} onClick={() => setFilter(slug)}>{categoryTitle(slug)}</button>)}
+    <section id="portfolio-projects" className="page-section gallery-results" aria-labelledby="gallery-heading">
+      <div className="section-heading">
+        <div><p className="eyebrow">{language === "hi" ? "गैलरी" : "THE GALLERY"}</p>
+        <h2 id="gallery-heading">{selected?.title[language] ?? (language === "hi" ? "सभी प्रोजेक्ट" : "All projects")}</h2></div>
+        {selected && <a className="button button-outline" href={localizedPath("/portfolio/#portfolio-projects", language)}>{language === "hi" ? "सभी कैटेगरी" : "All categories"} <ArrowRight size={15}/></a>}
       </div>
+      {loadState === "loading" && <p role="status">{language === "hi" ? "प्रकाशित प्रोजेक्ट लोड हो रहे हैं…" : "Loading published work…"}</p>}
+      {loadState === "error" && <p role="status">{language === "hi" ? "प्रकाशित काम अभी लोड नहीं हुआ। नमूने नीचे हैं।" : "Published work could not load. Any available samples are shown below."}</p>}
+      {loadState === "ready" && visibleProjects.length === 0 && <p className="section-subtitle">{language === "hi" ? "इस कैटेगरी में अभी कोई प्रकाशित प्रोजेक्ट नहीं है।" : "There are no published projects in this selection yet."}</p>}
+      {visibleProjects.length > 0 && <h3>{language === "hi" ? "प्रकाशित प्रोजेक्ट" : "Published projects"}</h3>}
       <div className="featured-grid">{visibleProjects.map(project => {
         const title = (language === "hi" ? project.title_hi : project.title_en) || project.title_en || project.slug;
         const description = language === "hi" ? project.description_hi : project.description_en;
@@ -1448,15 +1478,15 @@ function PortfolioPageContent() {
           </div>
         </article>;
       })}</div>
-      <section className="page-section">
-        <h2>{language === "hi" ? "वेडिंग प्रेरणा — नमूना गैलरी" : "Wedding inspiration — sample gallery"}</h2>
+      {sampleProjects.length > 0 && <section className="page-section">
+        <h3>{language === "hi" ? "नमूना गैलरी" : "Sample gallery"}</h3>
         <p className="section-subtitle">{language === "hi" ? "ये डेमो तस्वीरें हैं, सत्यापित क्लाइंट प्रोजेक्ट नहीं।" : "These are demo visuals, not verified client projects."}</p>
-        <div className="featured-grid">{projects.filter(p => p.category.en === "Wedding Photography" && p.id !== "jaipur-wedding-2026").map(p => <article className="project-card" key={p.id}>
+        <div className="featured-grid">{sampleProjects.map(p => <article className="project-card" key={p.id}>
           <div className="project-image"><img src={p.image} alt={p.imageAlt[language]} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span></div>
-          <div className="project-card-copy"><h3>{p.title[language]}</h3><p>{p.category[language]}</p></div>
+          <div className="project-card-copy"><h4>{p.title[language]}</h4><p>{p.category[language]}</p></div>
         </article>)}</div>
-      </section>
-    </> : <><h2 style={{ marginTop: 48 }}>{language === "hi" ? "विशेष प्रोजेक्ट" : "Featured projects"}</h2><div className="featured-grid">{projects.filter(p => p.featured).map(p=><article className="project-card" key={p.id}><div className="project-image"><img src={p.image} alt={p.imageAlt[language]} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span></div><div className="project-card-copy"><h3>{p.title[language]}</h3><p>{p.category[language]}</p></div></article>)}</div></>}
+      </section>}
+    </section>
   </SiteFrame>;
 }
 

@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { categories, heroImage, projects, type Language, type PortfolioGroup } from "./data";
 import { applySeoMetadata } from "./seo";
+import { availabilityPath, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 
 const copy = {
   en: {
@@ -137,7 +138,7 @@ const showreelVideos = [
 ];
 
 export default function App() {
-  const [language, setLanguage] = useState<Language>("en");
+  const [language, setLanguage] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
   const [menuOpen, setMenuOpen] = useState(false);
   const [siteContent, setSiteContent] = useState<Record<string, string>>({});
@@ -180,7 +181,8 @@ export default function App() {
   };
 
   return (
-    <div className="site-shell">
+    <div className="site-shell public-shell public-home">
+      <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
       {isDraftPreview && <div className="demo-banner">Draft preview — unpublished homepage content</div>}
       <div className="demo-banner"><Sparkles size={14} /> {t.sampleNotice}</div>
       <header className="site-header">
@@ -188,15 +190,14 @@ export default function App() {
           <span className="brand-mark"><Aperture size={28} strokeWidth={1.6} /></span>
           <span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span>
         </a>
-        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+        <button className="mobile-menu-toggle" type="button" aria-label={language === "hi" ? (menuOpen ? "मेन्यू बंद करें" : "मेन्यू खोलें") : (menuOpen ? "Close navigation" : "Open navigation")} aria-controls="home-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
-        <nav className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label="Main navigation">
-          {t.nav.map((label, index) => {
-            const routes = ["/", "/portfolio", "/services", "/about", "/showreel", "/contact", "/book"];
-            return <a key={routes[index]} href={routes[index]} onClick={() => setMenuOpen(false)}>{label}</a>;
+        <nav id="home-navigation" className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label={language === "hi" ? "मुख्य नेविगेशन" : "Main navigation"}>
+          {t.nav.slice(0, 6).map((label, index) => {
+            const routes = ["/", "/portfolio/", "/services/", "/about/", "/showreel/", "/contact/"];
+            return <a key={routes[index]} href={localizedPath(routes[index], language)} aria-current={index === 0 ? "page" : undefined} onClick={() => setMenuOpen(false)}>{label}</a>;
           })}
-          <a className="admin-nav-link" href="/login.html" onClick={() => setMenuOpen(false)}>{language === "en" ? "Admin Login" : "एडमिन लॉगिन"}</a>
         </nav>
         <div className="header-actions">
           <div className="language-toggle" aria-label="Choose language">
@@ -205,11 +206,11 @@ export default function App() {
             <span aria-hidden="true">/</span>
             <button type="button" className={language === "hi" ? "active" : ""} onClick={() => setLanguage("hi")} aria-pressed={language === "hi"}>हिंदी</button>
           </div>
-          <a className="button button-gold header-cta" href="#contact">{t.contactSunil}<ArrowRight size={15} /></a>
+          <a className="button button-gold header-cta" href={localizedPath(availabilityPath, language)}>{language === "hi" ? "उपलब्धता पूछें" : "Check availability"}<ArrowRight size={15} /></a>
         </div>
       </header>
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="hero section-wrap" id="home">
           <div className="hero-copy">
             <p className="eyebrow"><span />{t.eyebrow}</p>
@@ -218,7 +219,7 @@ export default function App() {
             <p className="hero-description">{t.heroText}</p>
             <div className="hero-buttons">
               <a className="button button-gold" href="#categories">{t.viewPortfolio}<ArrowDownRight size={17} /></a>
-              <a className="button button-outline" href="#contact"><MessageCircle size={16} />{t.contactSunil}</a>
+              <a className="button button-outline" href={localizedPath(availabilityPath, language)}><MessageCircle size={16} />{language === "hi" ? "उपलब्धता पूछें" : "Check availability"}</a>
             </div>
             <div className="hero-facts">
               <div><strong>14</strong><span>{language === "en" ? "Portfolio categories" : "पोर्टफोलियो कैटेगरी"}</span></div>
@@ -227,10 +228,10 @@ export default function App() {
             </div>
           </div>
           <div className="hero-visual">
-            <img src={heroImage} alt={language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज"} fetchPriority="high" />
+            <img src={heroImage} alt={language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज"} fetchPriority="high" width={1536} height={1024} />
             <div className="hero-image-shade" />
             <div className="hero-image-note"><span>{t.demo}</span><small>{language === "en" ? "Sample wedding story" : "शादी की नमूना कहानी"}</small></div>
-            <div className="hero-image-index">01 <span>/</span> 14</div>
+
           </div>
           <div className="hero-bottom-line"><span /> {language === "en" ? "Visual stories for moments that matter" : "खास पलों के लिए विजुअल कहानियाँ"} <ArrowRight size={14} /></div>
         </section>
@@ -256,7 +257,7 @@ export default function App() {
           <div className="category-grid">
             {filteredCategories.map((category, index) => (
               <article className="category-card" key={category.id} style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
-                <a href="#featured" className="category-image" onClick={() => setActiveFilter(category.group)} aria-label={category.title[language]}>
+                <a href={portfolioCategoryPath(category.id, language)} className="category-image" aria-label={category.title[language]}>
                   <img src={category.image} alt={category.imageAlt[language]} loading="lazy" />
                   <span className="image-vignette" />
                   <span className="demo-tag">{t.demo}</span>
@@ -345,24 +346,19 @@ export default function App() {
             <div className="contact-methods"><a href="https://wa.me/918949800427" target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a><a href="tel:+918949800427"><Check size={14} /> +91 89498 00427</a><a href="mailto:prem92006@gmail.com"><Send size={14} /> prem92006@gmail.com</a></div>
           </div>
           <div className="enquiry-form service-card" role="status">
-            <div className="form-heading"><span className="eyebrow">{t.formHeading}</span><span className="form-preview-pill">{language === "en" ? "Direct contact" : "सीधा संपर्क"}</span></div>
-            <h3>{language === "en" ? "Enquiry form temporarily unavailable" : "Enquiry फॉर्म फिलहाल उपलब्ध नहीं है"}</h3>
-            <p className="section-subtitle">{language === "en" ? "Please contact Golden Films directly. We will confirm availability, scope and pricing before accepting any booking." : "कृपया Golden Films से सीधे संपर्क करें। किसी भी बुकिंग को स्वीकार करने से पहले उपलब्धता, काम और कीमत की पुष्टि की जाएगी।"}</p>
-            <div className="contact-methods">
-              <a href="https://wa.me/918949800427" target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>
-              <a href="tel:+918949800427"><Check size={14} /> +91 89498 00427</a>
-              <a href="mailto:prem92006@gmail.com"><Send size={14} /> prem92006@gmail.com</a>
-            </div>
+            <div className="form-heading"><span className="eyebrow">{t.formHeading}</span><span className="form-preview-pill">WhatsApp</span></div>
+            <h3>{language === "en" ? "Start a project enquiry" : "प्रोजेक्ट की पूछताछ करें"}</h3>
+            <p className="section-subtitle">{language === "en" ? "Share the date and project details. This is an enquiry, not a confirmed booking." : "तारीख और प्रोजेक्ट की जानकारी साझा करें। यह पूछताछ है, पक्की बुकिंग नहीं।"}</p>
+            <a className="button button-gold" href={localizedPath(availabilityPath, language)}>{language === "hi" ? "पूछताछ तैयार करें" : "Prepare your enquiry"} <ArrowRight size={16} /></a>
           </div>
         </section>
       </main>
 
       <footer className="site-footer section-wrap">
         <div className="footer-brand"><a className="brand" href="#home"><span className="brand-mark"><Aperture size={25} /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a><p>{t.footerLine}</p><span className="footer-demo"><Sparkles size={13} /> {t.demo}</span></div>
-        <div className="footer-column"><h3>{t.quickLinks}</h3><a href="#home">{t.nav[0]}</a><a href="#categories">{t.nav[1]}</a><a href="#featured">{t.featuredTitle}</a><a href="#about">{t.nav[3]}</a></div>
+        <div className="footer-column"><h3>{t.quickLinks}</h3><a href="#home">{t.nav[0]}</a><a href={localizedPath("/portfolio/", language)}>{t.nav[1]}</a><a href="#featured">{t.featuredTitle}</a><a href="#about">{t.nav[3]}</a></div>
         <div className="footer-column"><h3>{t.services}</h3>{services.map((item) => <button type="button" key={item.id} onClick={() => jumpToCategories(item.id.includes("editing") ? "editing" : item.id as PortfolioGroup)}>{item.title[language]}</button>)}</div>
-        <div className="footer-column"><h3>{t.contact}</h3><a href="#contact">{t.contactSunil}</a><a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a><a href="tel:+918949800427">Call us</a><a href="mailto:prem92006@gmail.com">prem92006@gmail.com</a><span className="footer-muted">{language === "en" ? "Contact details are temporary and can be updated later." : "ये संपर्क विवरण अभी अस्थायी हैं और बाद में बदले जा सकते हैं।"}</span></div>
-        <div className="footer-column"><h3>{language === "en" ? "Admin" : "एडमिन"}</h3><a href="/login.html">{language === "en" ? "Admin login" : "एडमिन लॉगिन"}</a><a href="/register.html">{language === "en" ? "Owner setup" : "ओनर सेटअप"}</a><a href="/admin.html">{language === "en" ? "Dashboard" : "डैशबोर्ड"}</a><span className="footer-muted">{language === "en" ? "Owner setup requires the private setup secret." : "ओनर सेटअप के लिए निजी सेटअप सीक्रेट ज़रूरी है।"}</span></div>
+        <div className="footer-column"><h3>{t.contact}</h3><a href={localizedPath(availabilityPath, language)}>{t.contactSunil}</a><a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a><a href="tel:+918949800427">Call us</a><a href="mailto:prem92006@gmail.com">prem92006@gmail.com</a><span className="footer-muted">{language === "en" ? "Contact details are temporary and can be updated later." : "ये संपर्क विवरण अभी अस्थायी हैं और बाद में बदले जा सकते हैं।"}</span></div>
         <div className="footer-bottom"><span>© {new Date().getFullYear()} Golden Films</span><span>{t.allRights}</span><a href="#home">Back to top ↑</a></div>
       </footer>
     </div>

@@ -21,11 +21,11 @@ test("sitemap lists only the six public, implemented website routes", () => {
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.deepEqual(urls, [
     "https://golden-films.pages.dev/",
-    "https://golden-films.pages.dev/portfolio",
-    "https://golden-films.pages.dev/services",
-    "https://golden-films.pages.dev/about",
-    "https://golden-films.pages.dev/showreel",
-    "https://golden-films.pages.dev/contact",
+    "https://golden-films.pages.dev/portfolio/",
+    "https://golden-films.pages.dev/services/",
+    "https://golden-films.pages.dev/about/",
+    "https://golden-films.pages.dev/showreel/",
+    "https://golden-films.pages.dev/contact/",
   ]);
   assert.ok(!sitemap.includes("/admin"));
   assert.ok(!sitemap.includes("/login"));

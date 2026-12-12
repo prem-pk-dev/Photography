@@ -29,12 +29,13 @@ test("static route renderer writes distinct public metadata and private noindex 
 
     assert.ok(home.includes("<title>Golden Films — Photography, Films &amp; Editing</title>"));
     assert.ok(portfolio.includes("<title>Portfolio — Golden Films</title>"));
-    assert.ok(portfolio.includes('href="https://golden-films.pages.dev/portfolio"'));
+    assert.ok(portfolio.includes('href="https://golden-films.pages.dev/portfolio/"'));
     assert.ok(contact.includes("Contact Golden Films"));
     assert.ok(admin.includes('name="robots" content="noindex,nofollow"'));
     assert.ok(booking.includes('name="robots" content="noindex,nofollow"'));
     assert.ok(portfolio.includes('name="robots" content="index,follow"'));
-    assert.ok(portfolio.includes('property="og:url" content="https://golden-films.pages.dev/portfolio"'));
+    assert.ok(portfolio.includes('property="og:image"'));
+    assert.ok(portfolio.includes('property="og:url" content="https://golden-films.pages.dev/portfolio/"'));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

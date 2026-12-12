@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getSeoMetadata } from "../src/seo.ts";
+import { getSeoMetadata, SHARE_IMAGE } from "../src/seo.ts";
 
 export const STATIC_SEO_ROUTES = [
   "/", "/portfolio", "/services", "/about", "/showreel", "/contact",
@@ -34,6 +34,8 @@ export function renderSeoHtml(template, pathname, language = "en") {
   html = upsertMeta(html, "property", "og:url", metadata.canonical);
   html = upsertMeta(html, "property", "og:locale", metadata.language === "hi" ? "hi_IN" : "en_IN");
   html = upsertMeta(html, "name", "twitter:card", "summary_large_image");
+  html = upsertMeta(html, "property", "og:image", SHARE_IMAGE);
+  html = upsertMeta(html, "property", "og:image:alt", "Golden Films portfolio preview image");
 
   const canonical = '<link rel="canonical" href="' + escapeAttribute(metadata.canonical) + '" />';
   const canonicalMatcher = /<link\s+rel=["']canonical["'][^>]*>/i;
