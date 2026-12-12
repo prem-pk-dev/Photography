@@ -7,6 +7,7 @@ import {
 import { categories, heroImage, projects, type Language, type PortfolioGroup } from "./data";
 import { applySeoMetadata } from "./seo";
 import { availabilityPath, localizedPath, portfolioCategoryPath } from "./publicRoutes";
+import { bookingPath } from "./bookingUi";
 
 const copy = {
   en: {
@@ -194,8 +195,8 @@ export default function App() {
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
         <nav id="home-navigation" className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label={language === "hi" ? "मुख्य नेविगेशन" : "Main navigation"}>
-          {t.nav.slice(0, 6).map((label, index) => {
-            const routes = ["/", "/portfolio/", "/services/", "/about/", "/showreel/", "/contact/"];
+          {t.nav.map((label, index) => {
+            const routes = ["/", "/portfolio/", "/services/", "/about/", "/showreel/", "/contact/", bookingPath];
             return <a key={routes[index]} href={localizedPath(routes[index], language)} aria-current={index === 0 ? "page" : undefined} onClick={() => setMenuOpen(false)}>{label}</a>;
           })}
         </nav>
@@ -219,7 +220,7 @@ export default function App() {
             <p className="hero-description">{t.heroText}</p>
             <div className="hero-buttons">
               <a className="button button-gold" href="#categories">{t.viewPortfolio}<ArrowDownRight size={17} /></a>
-              <a className="button button-outline" href={localizedPath(availabilityPath, language)}><MessageCircle size={16} />{language === "hi" ? "उपलब्धता पूछें" : "Check availability"}</a>
+              <a className="button button-outline" href={localizedPath(bookingPath, language)}><MessageCircle size={16} />{language === "hi" ? "स्लॉट का अनुरोध करें" : "Request a slot"}</a>
             </div>
             <div className="hero-facts">
               <div><strong>14</strong><span>{language === "en" ? "Portfolio categories" : "पोर्टफोलियो कैटेगरी"}</span></div>

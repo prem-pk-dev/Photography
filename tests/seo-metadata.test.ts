@@ -19,17 +19,17 @@ test("Hindi metadata carries the Hindi document language", () => {
   assert.match(metadata.description, /फोटोग्राफी/);
 });
 
-test("booking route describes its unavailable state without looking like a 404", () => {
+test("booking route has neutral metadata while retaining private indexing", () => {
   const english = getSeoMetadata("/book", "en");
-  assert.equal(english.title, "Booking temporarily unavailable — Golden Films");
-  assert.match(english.description, /Online booking is temporarily unavailable/);
+  assert.equal(english.title, "Photography Booking — Golden Films");
+  assert.match(english.description, /No online payment/);
   assert.equal(english.canonical, "https://golden-films.pages.dev/book/");
   assert.equal(english.robots, "noindex,nofollow");
 
   const hindi = getSeoMetadata("/book/", "hi");
   assert.equal(hindi.language, "hi");
-  assert.equal(hindi.title, "ऑनलाइन बुकिंग फिलहाल उपलब्ध नहीं — Golden Films");
-  assert.match(hindi.description, /ऑनलाइन बुकिंग अस्थायी रूप से उपलब्ध नहीं है/);
+  assert.equal(hindi.title, "फोटोग्राफी बुकिंग — Golden Films");
+  assert.match(hindi.description, /कोई ऑनलाइन पेमेंट नहीं/);
   assert.equal(hindi.robots, "noindex,nofollow");
 });
 

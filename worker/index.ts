@@ -554,11 +554,11 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       try {
         const existing = await env.DB.prepare("SELECT status FROM bookings WHERE id=?").bind(id).first<{ status: string }>();
         if (!existing) return json({ error: "booking_not_found" }, 404);
-        if (existing.status !== "pending" && status === "confirmed") return json({ error: "booking_not_pending" }, 409);
+        const requiredStatus = status === "confirmed" || status === "rejected" ? "pending" : "confirmed";
+        if (existing.status !== requiredStatus) return json({ error: status === "confirmed" ? "booking_not_pending" : "booking_state_conflict" }, 409);
         const update = await env.DB.prepare(
-          "UPDATE bookings SET status=?,admin_note=?,updated_at=datetime('now'),reviewed_at=datetime('now'),reviewed_by=? WHERE id=? " +
-          (status === "confirmed" ? "AND status='pending'" : "")
-        ).bind(status,note,admin.id,id).run();
+          "UPDATE bookings SET status=?,admin_note=?,updated_at=datetime('now'),reviewed_at=datetime('now'),reviewed_by=? WHERE id=? AND status=?"
+        ).bind(status,note,admin.id,id,requiredStatus).run();
         if ((update.meta?.changes ?? 0) !== 1) return json({ error: "booking_state_conflict" }, 409);
         await env.DB.prepare("INSERT INTO audit_logs (id,admin_user_id,action,target_type,target_id) VALUES (?,?,?,?,?)")
           .bind(crypto.randomUUID(),admin.id,"booking_"+status,"booking",id).run();
@@ -1266,7 +1266,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     const projectDate = cleanText(body?.projectDate, 10);
     const demoLabel = cleanText(body?.demoLabel, 80) || "Portfolio";
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !categorySlug || !titleEn || !titleHi ||
-        !isSafeCoverUrl(coverImageUrl) || !["draft", "published"].includes(status) ||
+        ((status === "published" || coverImageUrl) && !isSafeCoverUrl(coverImageUrl)) || !["draft", "published"].includes(status) ||
         (projectDate && !isValidDate(projectDate))) {
       return json({ error: "validation_failed" }, 400);
     }
@@ -1304,7 +1304,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       }
       const updateColumns = insertColumns.filter((column) => !["id", "slug"].includes(column));
       const updateAssignments = updateColumns.map((column) =>
-        column === "updated_at" ? "updated_at = datetime('now')" : `${column} = excluded.${column}`
+        column === "updated_at" ? "updated_at = datetime('now')" : column === "cover_image_url" ? "cover_image_url = COALESCE(NULLIF(excluded.cover_image_url, ''), projects.cover_image_url)" : `${column} = excluded.${column}`
       );
       const insertSql =
         `INSERT INTO projects (${insertColumns.join(", ")}) VALUES (${insertExpressions.join(", ")}) ` +
@@ -1343,11 +1343,13 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!env.DB) return json({ error: "database_not_configured" }, 503);
     const admin = await currentAdmin(request, env);
     if (!admin) return json({ error: "unauthorized" }, 401);
+    if (admin.role !== "owner") return json({ error: "forbidden" }, 403);
     if (!env.MEDIA_GITHUB_TOKEN) return json({ error: "media_storage_not_configured" }, 503);
     const declaredLength = Number(request.headers.get("content-length") ?? "0");
     if (declaredLength > 20 * 1024 * 1024 + 64 * 1024) return json({ error: "file_too_large" }, 413);
     let form: FormData;
     try { form = await request.formData(); } catch { return json({ error: "invalid_multipart_form" }, 400); }
+    if (form.get("publicAssetAcknowledged") !== "true") return json({ error: "public_upload_consent_required" }, 400);
     const file = form.get("file");
     const projectId = cleanText(form.get("projectId"), 80);
     const altEn = cleanText(form.get("altEn"), 250);
@@ -1367,7 +1369,6 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!extension) return json({ error: "unsupported_media_type", allowed: Object.keys(mimeExtensions) }, 415);
     const mediaType = mimeType.startsWith("video/") ? "video" : "image";
     if (!await hasValidMediaSignature(file)) return json({ error: "file_signature_mismatch" }, 415);
-    if ((isPublic || isCover) && admin.role !== "owner") return json({ error: "forbidden" }, 403);
     if (isCover && mediaType !== "image") return json({ error: "cover_must_be_image" }, 400);
     if (isCover && !isPublic) return json({ error: "cover_must_be_public" }, 400);
 

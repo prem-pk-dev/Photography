@@ -4,7 +4,7 @@ import worker from "../worker/index.ts";
 
 const admin = { id: "admin-1", email: "owner@example.test", role: "owner" as const };
 
-function makeDb(batchFails = false) {
+function makeDb(batchFails = false, role: "owner"|"editor" = "owner") {
   const batches: number[] = [];
   return {
     batches,
@@ -12,7 +12,7 @@ function makeDb(batchFails = false) {
       return {
         bind(..._values: unknown[]) { return this; },
         async first<T>() {
-          if (query.includes("SELECT u.id, u.email, u.role FROM admin_sessions")) return admin as T;
+          if (query.includes("SELECT u.id, u.email, u.role FROM admin_sessions")) return { ...admin, role } as T;
           if (query.includes("SELECT id, status FROM projects")) return { id: "project-1", status: "draft" } as T;
           if (query.includes("SELECT id FROM project_media WHERE id = ?")) return { id: "media-1" } as T;
           return null as T | null;
@@ -29,7 +29,7 @@ function makeDb(batchFails = false) {
   };
 }
 
-function uploadRequest(bytes: number[], mime = "image/png") {
+function uploadRequest(bytes: number[], mime = "image/png", acknowledge = true) {
   const form = new FormData();
   form.set("projectId", "project-1");
   form.set("file", new File([Uint8Array.from(bytes)], "portfolio.png", { type: mime }));
@@ -38,6 +38,7 @@ function uploadRequest(bytes: number[], mime = "image/png") {
   form.set("sortOrder", "0");
   form.set("isPublic", "false");
   form.set("isCover", "false");
+  if (acknowledge) form.set("publicAssetAcknowledged", "true");
   return new Request("https://example.test/api/admin/projects/media/upload", {
     method: "POST",
     headers: { cookie: "__Host-gf_admin=test-session" },
@@ -427,4 +428,17 @@ test("permanent media deletion retains D1 metadata when GitHub refuses deletion"
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("direct uploads require owner role and explicit public acknowledgement before network access", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>{throw new Error("unexpected external upload");};
+  try{
+    const bytes=[0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00];
+    const editor=await worker.fetch(uploadRequest(bytes),{DB:makeDb(false,"editor"),MEDIA_GITHUB_TOKEN:"test-token"});
+    assert.equal(editor.status,403);
+    const noConsent=await worker.fetch(uploadRequest(bytes,"image/png",false),{DB:makeDb(),MEDIA_GITHUB_TOKEN:"test-token"});
+    assert.equal(noConsent.status,400);
+    assert.deepEqual(await noConsent.json(),{error:"public_upload_consent_required"});
+  }finally{globalThis.fetch=originalFetch;}
 });
