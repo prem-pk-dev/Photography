@@ -65,7 +65,7 @@ test("showreel uses the four owner-selected CDN files and real WebP poster frame
     base + "gemini-motion-01.mp4", base + "gemini-motion-02.mp4"
   ]);
   assert.equal(new Set(reels.map(reel => reel.poster)).size, 4);
-  assert.equal(reels.filter(reel => reel.ai).length, 3);
+  assert.equal(reels.filter(reel => reel.ai).length, 4);
   for (const reel of reels) {
     const poster = readFileSync("public" + reel.poster);
     assert.equal(poster.subarray(8, 12).toString(), "WEBP");
