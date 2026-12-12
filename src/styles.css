@@ -411,3 +411,54 @@ img { display: block; max-width: 100%; }
 @media(max-width:750px) { .booking-layout { grid-template-columns:1fr; } }
 @media(max-width:390px) { .booking-filters { grid-template-columns:1fr; } }
 .booking-admin-row { margin:12px 0; padding:18px; border-radius:12px; }
+
+/* Golden Films launch: an editorial masthead, a framed still, and one booking path. */
+.public-home .hero {
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: clamp(30px, 5vw, 80px);
+  padding-block: clamp(32px, 5vw, 76px);
+  min-height: auto;
+}
+.public-home .hero-copy { padding: 0; min-width: 0; }
+.public-home .hero h1 { font-size: clamp(51px, 6.6vw, 103px); line-height: .99; text-wrap: balance; }
+.public-home:lang(hi) .hero h1 { font-size: clamp(42px, 5.5vw, 78px); line-height: 1.18; letter-spacing: -.018em; }
+.public-home .hero-description { margin-top: 24px; max-width: 39ch; font-size: clamp(15px, 1.4vw, 19px); line-height: 1.65; color: #d6d0c7; }
+.public-home .hero-buttons { margin-top: 30px; gap: 12px; }
+.public-home .hero-buttons .button,.studio-callout .button { min-height: 48px; font-size: 13px; }
+.hero-reel-link { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-top: 12px; color: var(--gold-bright); font-size: 13px; }
+.hero-reel-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.public-home .hero-visual { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 1.24 / 1; min-width: 0; margin: 0; border: 1px solid rgba(232,193,123,.35); border-radius: 5px 5px 58px 5px; box-shadow: 0 24px 70px #0006; background: #1a1511; }
+.public-home .hero-visual::after { position: absolute; inset: 11px; border: 1px solid #ffda9a40; border-radius: 2px 2px 48px 2px; content: ""; pointer-events: none; }
+.public-home .hero-visual img { object-position: center 46%; }
+.public-home .hero-image-shade { background: linear-gradient(0deg, #100c09d9, transparent 39%); }
+.public-home .hero-image-note { inset: auto auto 25px 27px; text-align: left; }
+.public-home .hero-image-note span { font-size: 10px; }
+.public-home .hero-image-note small { font-size: clamp(20px, 2.6vw, 36px); }
+.public-home .section-subtitle { color: #c2bcb3; font-size: clamp(14px, 1.16vw, 16px); }
+.public-home .category-card-copy p { color: #b0aaa0; }
+.public-home .filter-chip { min-height: 44px; font-size: 12px; }
+.public-home .project-image { display: block; position: relative; }
+.public-home .showreel-grid { grid-template-columns: minmax(0, 1fr); max-width: 950px; }
+.public-home .showreel-card:last-child { display: block; }
+.public-home .showreel-image { border-radius: 12px; }
+.public-home .showreel-image video { object-fit: contain; background: #070809; }
+.public-home .showreel-card h3 { font-size: clamp(18px, 2.3vw, 28px); }
+.public-home .showreel-card > p { color: #b0aaa0; font-size: 13px; }
+.studio-callout { display: flex; justify-content: space-between; align-items: center; gap: 22px; flex-wrap: wrap; padding: clamp(24px, 5vw, 64px); border: 1px solid var(--line); border-radius: 14px; background: radial-gradient(ellipse at right top, #4b311c, transparent 65%), #171513; }
+.studio-callout h2 { margin: 0; font: 500 clamp(32px, 4.4vw, 62px)/1.1 var(--serif); }
+.studio-callout p:not(.eyebrow) { margin: 12px 0 0; color: #d6cbbd; font-size: 15px; line-height: 1.6; }
+@media (max-width: 820px) {
+  .public-home .hero { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .public-home .hero-visual { aspect-ratio: 1.5 / 1; }
+  .public-home .hero h1 { max-width: 13ch; font-size: clamp(52px, 11vw, 83px); }
+  .public-home:lang(hi) .hero h1 { max-width: 16ch; font-size: clamp(43px, 8vw, 69px); }
+  .public-home .hero-description { margin-top: 16px; }
+  .public-home .hero-buttons { margin-top: 19px; }
+  .public-home .category-card-copy { display: grid; gap: 4px; }
+  .public-home .category-card-copy h3 { font-size: 15px; }
+  .public-home .category-card-copy p { font-size: 11px; }
+}
+@media (max-width: 420px) {
+  .public-home .hero-buttons .button { padding-inline: 10px; gap: 6px; }
+  .studio-callout .button { max-width: 100%; white-space: normal; }
+}
