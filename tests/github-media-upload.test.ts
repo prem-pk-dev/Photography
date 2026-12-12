@@ -442,3 +442,41 @@ test("direct uploads require owner role and explicit public acknowledgement befo
     assert.deepEqual(await noConsent.json(),{error:"public_upload_consent_required"});
   }finally{globalThis.fetch=originalFetch;}
 });
+
+function studioUpload(kind: "hero" | "reel", acknowledge = true) {
+  const body = new FormData();
+  body.set("siteAsset", kind);
+  if (acknowledge) body.set("publicAssetAcknowledged", "true");
+  body.set("file", new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], "cover.png", { type: "image/png" }));
+  return new Request("https://example.test/api/admin/projects/media/upload", {
+    method: "POST", headers: { cookie: "__Host-gf_admin=test-session" }, body,
+  });
+}
+
+test("studio uploads use the public GitHub repository without creating a portfolio project", async () => {
+  const original = globalThis.fetch;
+  const commit = "a".repeat(40);
+  let called = 0;
+  globalThis.fetch = async (url, init) => {
+    called++;
+    assert.match(String(url), /PHOTOGRAPHY-MEDIA\/contents\/site-assets\/hero\//);
+    assert.equal(init?.method, "PUT");
+    return Response.json({ content: { sha: "blob" }, commit: { sha: commit } }, { status: 201 });
+  };
+  try {
+    const db = makeDb();
+    const response = await worker.fetch(studioUpload("hero"), { DB: db, MEDIA_GITHUB_TOKEN: "mock-token" });
+    assert.equal(response.status, 201);
+    const result = await response.json() as { previewUrl: string; auditRecorded: boolean };
+    assert.ok(result.previewUrl.startsWith("https://raw.githubusercontent.com/prem-pk-dev/PHOTOGRAPHY-MEDIA/" + commit + "/site-assets/hero/"));
+    assert.equal(result.auditRecorded, true);
+    assert.equal(called, 1);
+    assert.deepEqual(db.batches, []);
+  } finally { globalThis.fetch = original; }
+});
+
+test("studio upload rejects editor access, missing public permission, and a wrong asset type", async () => {
+  assert.equal((await worker.fetch(studioUpload("hero"), { DB: makeDb(false, "editor"), MEDIA_GITHUB_TOKEN: "mock-token" })).status, 403);
+  assert.equal((await worker.fetch(studioUpload("hero", false), { DB: makeDb(), MEDIA_GITHUB_TOKEN: "mock-token" })).status, 400);
+  assert.equal((await worker.fetch(studioUpload("reel"), { DB: makeDb(), MEDIA_GITHUB_TOKEN: "mock-token" })).status, 415);
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Aperture, ArrowLeft, ArrowRight, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X } from "lucide-react";
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
@@ -133,9 +133,10 @@ type AdminEnquiry = {
 };
 
 const defaultHomeContent: Record<string, string> = {
-  heroTitleEn: "Moments into timeless stories.",
-  heroTitleHi: "पलों को यादगार कहानियों में बदलें।",
-  heroTextEn: "Photography, cinematic films and thoughtful editing for the moments and brands that matter.",
+  heroTitleEn: "For the moments you want to keep.",
+  heroImageUrl: "", heroImageAltEn: "", heroImageAltHi: "",
+  heroTitleHi: "उन पलों के लिए जिन्हें आप सँजोना चाहते हैं।",
+  heroTextEn: "Wedding stories, portraits and films, captured with care and finished frame by frame.",
   heroTextHi: "खास पलों और ब्रांड्स के लिए फोटोग्राफी, सिनेमैटिक फिल्में और बेहतरीन एडिटिंग।",
   aboutTitleEn: "A story-led approach.",
   aboutTitleHi: "हर कहानी को समझकर बनाया गया काम।",
@@ -152,6 +153,8 @@ const homeContentFields = [
   { key: "heroTitleHi", label: "Hero title · Hindi", max: 120 },
   { key: "heroTextEn", label: "Hero description · English", max: 500, multiline: true },
   { key: "heroTextHi", label: "Hero description · Hindi", max: 500, multiline: true },
+  { key: "heroImageAltEn", label: "Hero photo description · English (optional)", max: 200, optional: true },
+  { key: "heroImageAltHi", label: "Hero photo description · Hindi (optional)", max: 200, optional: true },
   { key: "aboutTitleEn", label: "About heading · English", max: 120 },
   { key: "aboutTitleHi", label: "About heading · Hindi", max: 120 },
   { key: "aboutTextEn", label: "About text · English", max: 700, multiline: true },
@@ -221,10 +224,51 @@ function AdminContentRevisionHistory({ page, onRestored }: {
   </div>;
 }
 
+function StudioAssetField({ kind, label, value, onChange, onBusy, disabled }: {
+  kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [ack, setAck] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [message, setMessage] = useState("");
+  const upload = async () => {
+    if (!file || !ack || working || disabled) return;
+    if (file.size > 20 * 1024 * 1024) { setMessage("Choose a file up to 20 MiB."); return; }
+    setWorking(true); onBusy(true); setMessage("");
+    const form = new FormData();
+    form.set("file", file); form.set("siteAsset", kind); form.set("publicAssetAcknowledged", "true");
+    try {
+      const response = await fetch("/api/admin/projects/media/upload", { method: "POST", credentials: "same-origin", body: form });
+      const data = await response.json() as { previewUrl?: string; error?: string; githubStatus?: number; auditRecorded?: boolean };
+      if (!response.ok || !data.previewUrl) {
+        setMessage(data.error === "media_storage_not_configured" ? "GitHub storage is not configured." :
+          data.githubStatus ? "GitHub refused the upload (HTTP " + data.githubStatus + "). Check the media repository connection." :
+          data.error === "file_signature_mismatch" || data.error === "unsupported_media_type" ? "This file is not a supported image or video." : "Upload did not finish. Try again.");
+        return;
+      }
+      onChange(data.previewUrl);
+      setFile(null); setAck(false);
+      if (fileInput.current) fileInput.current.value = "";
+      setMessage(data.auditRecorded === false ? "Uploaded to GitHub, but the audit entry could not be recorded. Save the draft to use the linked file." : "Uploaded to GitHub. Save draft, preview, and publish when ready.");
+    } catch { setMessage("Upload did not finish. Check your connection and try again."); }
+    finally { setWorking(false); onBusy(false); }
+  };
+  return <fieldset className="studio-asset-field" disabled={disabled || working}>
+    <legend>{label}</legend>
+    <label>Direct media URL<input type="url" maxLength={500} value={value} onChange={e => onChange(e.target.value)} placeholder="Use the default, or paste an approved link" /></label>
+    <label>Upload a new file to GitHub<input ref={fileInput} type="file" accept={kind === "hero" ? "image/jpeg,image/png,image/webp,image/gif" : "video/mp4,video/webm"} onChange={e => { setFile(e.target.files?.[0] ?? null); setAck(false); setMessage(""); }} /></label>
+    {file && <><p className="section-subtitle">{file.name}</p><label className="studio-upload-consent"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I have permission to publish this file in the public PHOTOGRAPHY-MEDIA repository.</label></>}
+    <button type="button" className="button button-outline" disabled={!file || !ack || working || disabled} onClick={() => void upload()}>{working ? "Uploading…" : "Upload to GitHub"}</button>
+    {message && <p className="form-notice" role="status">{message}</p>}
+  </fieldset>;
+}
+
 function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
   const [values, setValues] = useState<Record<string, string>>(defaultHomeContent);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -265,6 +309,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
 
   const saveDraft = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (uploading) return;
     setSaving(true);
     setMessage("");
     try {
@@ -273,6 +318,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ page: "home", content: values })
       });
+      if (response.status === 400) { setMessage("Draft not saved. Use an approved image link or upload a cover to GitHub."); return; }
       if (!response.ok) throw new Error("save_failed");
       setSaved(true);
       setMessage("Draft saved. Publish it when you are ready.");
@@ -284,7 +330,7 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
   };
 
   const publish = async () => {
-    if (!saved || saving) return;
+    if (!saved || saving || uploading) return;
     setSaving(true);
     setMessage("");
     try {
@@ -302,25 +348,26 @@ function AdminHomeContentEditor({ canPublish }: { canPublish: boolean }) {
     }
   };
 
-  return <section className="service-card" style={{ marginTop: 30 }}>
+  return <section id="admin-home-content" className="service-card studio-content-editor" style={{ marginTop: 30 }}>
     <p className="eyebrow"><span/> CONTENT MANAGEMENT</p>
     <h2>Homepage content editor</h2>
     <p className="section-subtitle">Edit plain text in English and Hindi. Save a draft first, then publish explicitly. HTML and scripts are not accepted.</p>
     {loading && <p className="section-subtitle">Loading saved content…</p>}
     {!loading && <form onSubmit={saveDraft}>
+      {canPublish && <StudioAssetField onBusy={setUploading} kind="hero" label="Homepage cover photo" value={values.heroImageUrl ?? ""} onChange={value => updateValue("heroImageUrl", value)} disabled={saving || uploading} />}
       <div className="services-grid" style={{ marginTop: 20 }}>
         {homeContentFields.map(field => <label key={field.key} style={{ display: "grid", gap: 8, alignContent: "start", fontSize: 12 }}>
           <span>{field.label}</span>
           {("multiline" in field && field.multiline)
-            ? <textarea value={values[field.key]} maxLength={field.max} rows={3} onChange={event => updateValue(field.key, event.target.value)} required style={{ width: "100%", resize: "vertical", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />
-            : <input value={values[field.key]} maxLength={field.max} onChange={event => updateValue(field.key, event.target.value)} required style={{ width: "100%", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />}
+            ? <textarea value={values[field.key]} maxLength={field.max} rows={3} onChange={event => updateValue(field.key, event.target.value)} required={!("optional" in field && field.optional)} style={{ width: "100%", resize: "vertical", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />
+            : <input value={values[field.key]} maxLength={field.max} onChange={event => updateValue(field.key, event.target.value)} required={!("optional" in field && field.optional)} style={{ width: "100%", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />}
         </label>)}
       </div>
       {message && <p role="status" className="form-notice" style={{ marginTop: 16 }}>{message}</p>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
-        <button className="button button-outline" type="submit" disabled={saving}>{saving ? "Saving…" : "Save draft"}</button>
-        <button className="button button-outline" type="button" disabled={!saved || saving} onClick={() => window.open("/?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
-        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish homepage" : "Owner only"}</button>
+        <button className="button button-outline" type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save draft"}</button>
+        <button className="button button-outline" type="button" disabled={!saved || saving || uploading} onClick={() => window.open("/?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
+        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving || uploading} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish homepage" : "Owner only"}</button>
       </div>
     </form>}
     <AdminContentRevisionHistory page="home" onRestored={content => {
@@ -346,7 +393,6 @@ const secondaryPageFields: Record<EditablePage, PageContentFields> = {
   showreel: {
     titleEn: { label: "Page title · English", max: 120 }, titleHi: { label: "Page title · Hindi", max: 120 },
     textEn: { label: "Description · English", max: 700, multiline: true }, textHi: { label: "Description · Hindi", max: 700, multiline: true },
-    videoUrl: { label: "Approved YouTube/Vimeo URL (optional)", max: 500, url: true },
   },
   contact: {
     titleEn: { label: "Page title · English", max: 120 }, titleHi: { label: "Page title · Hindi", max: 120 },
@@ -356,15 +402,24 @@ const secondaryPageFields: Record<EditablePage, PageContentFields> = {
 const defaultSecondaryContent: Record<EditablePage, Record<string, string>> = {
   about: { titleEn: "About Golden Films", titleHi: "Golden Films के बारे में", textEn: "Golden Films is a photography, videography, photo-editing and video-editing portfolio.", textHi: "Golden Films फोटोग्राफी, वीडियोग्राफी, फोटो एडिटिंग और वीडियो एडिटिंग का पोर्टफोलियो है।" },
   services: { titleEn: "Creative Services", titleHi: "क्रिएटिव सेवाएँ", introEn: "Photography, filmmaking and editing for meaningful moments and brands.", introHi: "खास पलों और ब्रांड्स के लिए फोटोग्राफी, फिल्ममेकिंग और एडिटिंग।" },
-  showreel: { titleEn: "Showreel", titleHi: "शो-रील", textEn: "Approved video links can be added here.", textHi: "यहाँ मंजूर किए गए वीडियो लिंक जोड़े जा सकते हैं।", videoUrl: "" },
+  showreel: { titleEn: "Showreel", titleHi: "शो-रील", textEn: "Explore the Golden Films visual style through short films.", textHi: "छोटी फिल्मों में गोल्डन फिल्म्स की दृश्य शैली देखें।", videoUrl: "",
+    reel1Url: "", reel2Url: "", reel3Url: "", reel4Url: "", reel1TitleEn: "", reel2TitleEn: "", reel3TitleEn: "", reel4TitleEn: "",
+    reel1TitleHi: "", reel2TitleHi: "", reel3TitleHi: "", reel4TitleHi: "" },
   contact: { titleEn: "Contact & Project Enquiry", titleHi: "संपर्क और प्रोजेक्ट पूछताछ", textEn: "Tell us about your project and preferred contact details.", textHi: "अपने प्रोजेक्ट और संपर्क विवरण के बारे में बताएँ।" },
 };
 
 function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
   const [page, setPage] = useState<EditablePage>("about");
+  useEffect(() => {
+    const openShowreel = () => { if (window.location.hash === "#admin-reels-content") setPage("showreel"); };
+    openShowreel();
+    window.addEventListener("hashchange", openShowreel);
+    return () => window.removeEventListener("hashchange", openShowreel);
+  }, []);
   const [values, setValues] = useState<Record<string, string>>(defaultSecondaryContent.about);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -398,6 +453,7 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
 
   const saveDraft = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (uploading) return;
     setSaving(true);
     setMessage("");
     try {
@@ -406,6 +462,7 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ page, content: values })
       });
+      if (response.status === 400) { setMessage("Draft not saved. For reels, use a direct MP4 or WebM from MEDIA-ASSETS or upload to GitHub."); return; }
       if (!response.ok) throw new Error("save_failed");
       setSaved(true);
       setMessage("Draft saved. Publish it when you are ready.");
@@ -414,7 +471,7 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
   };
 
   const publish = async () => {
-    if (!saved || saving) return;
+    if (!saved || saving || uploading) return;
     setSaving(true);
     setMessage("");
     try {
@@ -429,11 +486,11 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
     finally { setSaving(false); }
   };
 
-  return <section className="service-card" style={{ marginTop: 24 }}>
+  return <section id="admin-reels-content" className="service-card studio-content-editor" style={{ marginTop: 24 }}>
     <p className="eyebrow"><span/> CONTENT MANAGEMENT</p><h2>Other page content</h2>
     <label style={{ display: "grid", gap: 8, maxWidth: 320, marginTop: 16, fontSize: 12 }}>
       Choose page
-      <select value={page} onChange={event => setPage(event.target.value as EditablePage)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}>
+      <select value={page} disabled={saving || uploading} onChange={event => setPage(event.target.value as EditablePage)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}>
         <option value="about">About</option><option value="services">Services</option><option value="showreel">Showreel</option><option value="contact">Contact</option>
       </select>
     </label>
@@ -446,11 +503,19 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
             : <input type={field.url ? "url" : "text"} value={values[key] ?? ""} maxLength={field.max} required={!field.url} onChange={event => { setValues(current => ({ ...current, [key]: event.target.value })); setSaved(false); }} style={{ width: "100%", padding: 12, color: "#eee", background: "#111416", border: "1px solid #45413a" }} />}
         </label>)}
       </div>
+      {page === "showreel" && canPublish && <div className="studio-reels-editor">
+        {[1,2,3,4].map(slot => <div key={slot}>
+          <StudioAssetField onBusy={setUploading} kind="reel" label={"Reel " + slot} value={values["reel" + slot + "Url"] ?? ""} disabled={saving || uploading}
+            onChange={value => { setValues(current => ({ ...current, ["reel" + slot + "Url"]: value })); setSaved(false); }} />
+          {(["En", "Hi"] as const).map(lang => <label className="studio-caption-field" key={lang}>Caption · {lang === "En" ? "English" : "Hindi"} (optional)<input maxLength={100}
+            value={values["reel" + slot + "Title" + lang] ?? ""} onChange={e => { setValues(current => ({ ...current, ["reel" + slot + "Title" + lang]: e.target.value })); setSaved(false); }} /></label>)}
+        </div>)}
+      </div>}
       {message && <p role="status" className="form-notice" style={{ marginTop: 16 }}>{message}</p>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
-        <button className="button button-outline" type="submit" disabled={saving}>{saving ? "Saving…" : "Save draft"}</button>
-        <button className="button button-outline" type="button" disabled={!saved || saving} onClick={() => window.open("/" + page + "?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
-        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish page" : "Owner only"}</button>
+        <button className="button button-outline" type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save draft"}</button>
+        <button className="button button-outline" type="button" disabled={!saved || saving || uploading} onClick={() => window.open("/" + page + "?preview=1", "_blank", "noopener,noreferrer")}>Preview draft</button>
+        <button className="button button-gold" type="button" disabled={!canPublish || !saved || saving || uploading} onClick={publish}>{saving ? "Working…" : canPublish ? "Publish page" : "Owner only"}</button>
       </div>
     </form>}
     <AdminContentRevisionHistory page={page} onRestored={content => {
@@ -570,11 +635,11 @@ function ShowreelContentPage() {
   const content = usePublishedPageContent("showreel");
   const language = getSiteLanguage();
   return <SiteFrame eyebrow="A MOVING PICTURE" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "शो-रील" : "Showreel")}>
-    <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "चार छोटी फिल्मों में गोल्डन फिल्म्स की दृश्य शैली देखें। ये नमूने हैं, क्लाइंट का काम नहीं।" : "Four short films to explore the Golden Films visual style. These are samples, not client commissions.")}</p>
+    <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "चार छोटी फिल्मों में गोल्डन फिल्म्स की दृश्य शैली देखें। AI से बने नमूनों पर लेबल दिया है।" : "Four short films to explore the Golden Films visual style. AI-generated samples are clearly labelled.")}</p>
     <section className="page-section" aria-labelledby="reels-heading">
       <p className="eyebrow"><span />{language === "hi" ? "मूविंग इमेज" : "MOTION STUDIES"}</p>
       <h2 id="reels-heading">{language === "hi" ? "चार फिल्में" : "Four short films"}</h2>
-      <Showreel language={language} />
+      <Showreel language={language} content={content} />
     </section>
     <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "अपने प्रोजेक्ट की जानकारी दें" : "SHARE YOUR BRIEF"}</p><h2>{language === "hi" ? "क्या आपके मन में कोई फिल्म है?" : "Have a film in mind?"}</h2><p className="section-subtitle">{language === "hi" ? "बताएँ कि फिल्म क्या संदेश दे, कहाँ दिखाई जाएगी और कब तक चाहिए।" : "Tell us what the film should communicate, where it will be shown and when you need it."}</p><a className="button button-gold" href={localizedPath("/contact", language)}>{language === "hi" ? "फिल्म पर चर्चा करें" : "Discuss a film"} <ArrowRight size={15}/></a></section>
   </SiteFrame>;
@@ -1239,7 +1304,7 @@ function AdminDashboardPage() {
         <button type="button" className="button button-outline" onClick={logout}><LogOut size={15}/> Sign out</button>
       </div>
       <nav className="admin-workspace-nav" aria-label="Admin workspace">
-        <a href="#admin-bookings">Bookings</a><a href="#asset-upload">Asset upload</a><a href="#admin-enquiries">Enquiries</a><a href="#admin-system">System status</a>
+        <a href="#admin-bookings">Bookings</a><a href="#admin-home-content">Homepage & cover</a><a href="#admin-reels-content">Reels & page text</a><a href="#asset-upload">Portfolio assets</a><a href="#admin-enquiries">Enquiries</a><a href="#admin-system">System status</a>
       </nav>
       <AdminBookingManager />
       <section id="admin-enquiries" style={{ marginTop: 32 }}>

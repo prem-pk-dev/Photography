@@ -37,7 +37,7 @@ const copy = {
     aboutPlaceholder: "Personal bio to be added",
     showreelEyebrow: "A MOVING PICTURE",
     showreelTitle: "Golden Films showreel",
-    showreelText: "Four short films give you a feel for the studio’s visual style. These are samples, not client commissions.",
+    showreelText: "Four short films give you a feel for the studio’s visual style. AI-generated samples are clearly labelled.",
     showreelDemo: "AI-GENERATED DEMO",
     previewOnly: "Preview only",
     contactEyebrow: "LET'S MAKE SOMETHING MEANINGFUL",
@@ -94,7 +94,7 @@ const copy = {
     aboutPlaceholder: "व्यक्तिगत परिचय बाद में जोड़ा जाएगा",
     showreelEyebrow: "चलती तस्वीरों की कहानी",
     showreelTitle: "गोल्डन फिल्म्स शो-रील",
-    showreelText: "चार छोटी फिल्मों में स्टूडियो की दृश्य शैली देखें। ये नमूने हैं, क्लाइंट का काम नहीं।",
+    showreelText: "चार छोटी फिल्मों में स्टूडियो की दृश्य शैली देखें। AI से बने नमूनों पर लेबल दिया है।",
     showreelDemo: "AI से बना डेमो",
     previewOnly: "केवल प्रीव्यू",
     contactEyebrow: "आइए कुछ खास बनाएँ",
@@ -144,6 +144,15 @@ export default function App() {
   const [language, setLanguage] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reelContent, setReelContent] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/content?page=showreel", { signal: controller.signal })
+      .then(async response => response.ok ? await response.json() as { content?: Record<string, string> } : null)
+      .then(data => { if (!controller.signal.aborted && data?.content) setReelContent(data.content); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const [published, setPublished] = useState<HomepageProject[]>([]);
   useEffect(() => {
     const controller = new AbortController();
@@ -238,9 +247,9 @@ export default function App() {
             <a className="hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
           </div>
           <figure className="hero-visual">
-            <img src={heroImage} alt={language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज"} fetchPriority="high" width={1536} height={1024} />
+            <img src={siteContent.heroImageUrl || heroImage} alt={siteContent[language === "hi" ? "heroImageAltHi" : "heroImageAltEn"] || (siteContent.heroImageUrl ? "" : language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज")} fetchPriority="high" width={1536} height={1024} />
             <div className="hero-image-shade" />
-            <figcaption className="hero-image-note"><span>{language === "en" ? "SAMPLE IMAGE" : "नमूना तस्वीर"}</span><small>{language === "en" ? "The last light" : "ढलती रोशनी"}</small></figcaption>
+            {!siteContent.heroImageUrl && <figcaption className="hero-image-note"><span>{language === "en" ? "SAMPLE IMAGE" : "नमूना तस्वीर"}</span><small>{language === "en" ? "The last light" : "ढलती रोशनी"}</small></figcaption>}
           </figure>
           <span className="edition-mark" aria-hidden="true">01 / GOLDEN FILMS</span>
         </section>
@@ -331,7 +340,7 @@ export default function App() {
           <div className="section-heading">
             <div><p className="eyebrow">{t.showreelEyebrow}</p><h2>{t.showreelTitle}</h2><p className="section-subtitle">{t.showreelText}</p></div>
           </div>
-          <Showreel language={language} featureOnly />
+          <Showreel language={language} featureOnly content={reelContent} />
           <a className="button button-outline reel-all" href={localizedPath("/showreel/", language)}>
             <Play size={16} aria-hidden="true" />{language === "hi" ? "चारों रील देखें" : "Watch all four reels"}<ArrowRight size={15} aria-hidden="true" />
           </a>

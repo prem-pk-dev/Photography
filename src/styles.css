@@ -476,3 +476,19 @@ img { display: block; max-width: 100%; }
 .reel-error { margin: 0; padding: 0 16px 16px; color: #f4d6a9; font-size: 14px; }
 .reel-all { margin-top: 16px; min-height: 44px; }
 @media (max-width: 640px) { .reels-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Owner's existing CMS: clear draft controls and a shared direct-upload field. */
+#admin-home-content,#admin-reels-content { scroll-margin-top: 110px; }
+.studio-content-editor { width: 100%; cursor: auto; }
+.studio-content-editor:hover { transform: none; }
+.studio-content-editor > form { width: 100%; }
+.studio-reels-editor { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin: 24px 0; }
+.studio-reels-editor > div,.studio-asset-field { min-width: 0; }
+.studio-asset-field { display: grid; gap: 12px; padding: 14px; margin: 15px 0; border: 1px solid var(--line); border-radius: 9px; background: #181612; }
+.studio-asset-field legend { padding: 0 6px; color: var(--gold-bright); }
+.studio-asset-field label,.studio-caption-field { display: grid; gap: 7px; font-size: 13px; }
+.studio-asset-field input:not([type="checkbox"]),.studio-caption-field input { width: 100%; min-width: 0; padding: 10px; font-size: 14px; color: var(--text); border: 1px solid #6b5c4c; border-radius: 5px; background: #101012; }
+.studio-asset-field .studio-upload-consent { display: flex; align-items: flex-start; gap: 8px; }
+.studio-asset-field button { justify-self: start; }
+.studio-caption-field { margin: 10px 0; }
+@media(max-width: 720px) { .studio-reels-editor { grid-template-columns: 1fr; } }
