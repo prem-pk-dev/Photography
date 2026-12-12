@@ -1,0 +1,48 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readdirSync,readFileSync} from 'node:fs';
+import {pbkdf2Sync,randomBytes} from 'node:crypto';
+import assert from 'node:assert/strict';
+import worker from '../worker/index.ts';
+import test from 'node:test';
+
+test('booking lifecycle works on an isolated pre-booking fixture', async () => {
+const db=new DatabaseSync(':memory:',{enableForeignKeyConstraints:false,allowExtension:false});
+for (const name of readdirSync('migrations').filter(name => /^000[1-6]_.*\.sql$/.test(name)).sort()) {
+ db.exec(readFileSync('migrations/'+name,'utf8'));
+}
+db.exec('PRAGMA foreign_keys=ON');
+const DB={prepare(sql){let params=[];const stmt=db.prepare(sql);return {bind(...x){params=x;return this},async first(){return stmt.get(...params)??null},async all(){return {success:true,results:stmt.all(...params)}},async run(){return {success:true,meta:{changes:Number(stmt.run(...params).changes)}}}}},async batch(){throw Error('not used during rehearsal')}};
+const origin='https://golden-films-rehearsal.example.test';
+async function request(path,status,{body,cookie}={}){
+ const r=await worker.fetch(new Request(origin+path,{method:body?'POST':'GET',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.146',...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB});
+ const data=await r.json();
+ assert.equal(r.status,status,path+' returned '+r.status+' with '+(data.error??''));return {data,cookie:r.headers.get('set-cookie')?.split(';')[0]};
+}
+assert.equal((await request('/api/ready',200)).data.capabilities.customerBooking,false);
+db.exec(readFileSync('docs/forward-migrations/2026-11-18-customer-booking-forward.sql','utf8'));
+assert.equal((await request('/api/ready',200)).data.capabilities.customerBooking,true);
+const salt=randomBytes(16), pw=randomBytes(25).toString('base64url');
+db.prepare('INSERT INTO admin_users(id,email,password_hash,password_salt,role,is_active) VALUES (?,?,?,?,?,1)').run('isolated-gf-fixture','owner-rehearsal@example.test',pbkdf2Sync(pw,salt,100000,32,'sha256').toString('base64url'),salt.toString('base64url'),'owner');
+const auth=(await request('/api/admin/login',200,{body:{email:'owner-rehearsal@example.test',password:pw}})).cookie;
+assert.ok(auth?.startsWith('__Host-gf_admin='));
+await request('/api/admin/slots',400,{cookie:auth,body:{serviceSlug:'photography',date:'2099-01-02',startsAt:'1x:00',endsAt:'11:00'}});
+const slot=(await request('/api/admin/slots',201,{cookie:auth,body:{serviceSlug:'photography',date:'2099-01-02',startsAt:'10:00',endsAt:'11:00'}})).data.id;
+const list='/api/booking/slots?service=photography&from=2099-01-01&to=2099-01-03';
+assert.equal((await request(list,200)).data.slots.some(s=>s.id===slot),true);
+const setStatus=(status,code)=>request('/api/admin/slots/status',code,{cookie:auth,body:{id:slot,status}});
+await setStatus('blocked',200);
+assert.equal((await request(list,200)).data.slots.some(s=>s.id===slot),false);
+await setStatus('available',200);
+await request('/api/customer/register',400,{body:{email:'customer-rehearsal@example.test',password:pw,fullName:'Synthetic Customer',phone:'---- ----'}});
+const user=(await request('/api/customer/register',201,{body:{email:'customer-rehearsal@example.test',password:pw,fullName:'Synthetic Customer',phone:'0000000000'}})).cookie;
+assert.ok(user?.startsWith('__Host-gf_customer='));
+const booking=(await request('/api/bookings',201,{cookie:user,body:{slotId:slot,note:'Synthetic request; this is not a real booking.'}})).data.booking;
+assert.equal(booking.status,'pending');
+await request('/api/bookings',409,{cookie:user,body:{slotId:slot,note:'Duplicate fixture'}});
+await setStatus('blocked',409);
+const status=(await request('/api/admin/bookings/status',200,{cookie:auth,body:{id:booking.id,status:'confirmed',adminNote:'Synthetic confirmation'}})).data.status;
+assert.equal(status,'confirmed');
+assert.equal((await request('/api/customer/bookings',200,{cookie:user})).data.bookings.find(b=>b.id===booking.id)?.status,'confirmed');
+assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+db.close();
+});
