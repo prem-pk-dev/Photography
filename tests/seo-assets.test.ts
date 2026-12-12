@@ -31,3 +31,12 @@ test("sitemap lists only the six public, implemented website routes", () => {
   assert.ok(!sitemap.includes("/login"));
   assert.ok(!sitemap.includes("/register"));
 });
+
+test("legacy admin and login paths do not shadow the React entrypoints",()=>{
+  const redirects=readFileSync("public/_redirects","utf8");
+  assert.match(redirects,/^\/admin\.html\s+\/admin\/\s+302$/m);
+  assert.match(redirects,/^\/login\.html\s+\/login\/\s+302$/m);
+  for(const obsolete of ["public/admin.html","public/login.html"]){
+    assert.throws(()=>readFileSync(obsolete),{code:"ENOENT"});
+  }
+});

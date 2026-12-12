@@ -3,10 +3,11 @@ import { Aperture, ArrowLeft, ArrowRight, Camera, Clapperboard, Film, Image, Loc
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
+import { bookingPath, bookingStatus, slotDateLabel, slotTimeLabel, studioDate } from "./bookingUi";
 
 const nav = [
   ["Home", "/"], ["Portfolio", "/portfolio/"], ["Services", "/services/"],
-  ["About", "/about/"], ["Showreel", "/showreel/"], ["Contact", "/contact/"]
+  ["About", "/about/"], ["Showreel", "/showreel/"], ["Contact", "/contact/"], ["Booking", bookingPath]
 ];
 
 function getSiteLanguage(): "en" | "hi" {
@@ -21,7 +22,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   nextParams.set("lang", language === "en" ? "hi" : "en");
   const languageHref = window.location.pathname + "?" + nextParams.toString();
   const labels: Record<string, string> = language === "hi"
-    ? { Home: "होम", Portfolio: "पोर्टफोलियो", Services: "सेवाएँ", About: "परिचय", Showreel: "शो-रील", Contact: "संपर्क" }
+    ? { Home: "होम", Portfolio: "पोर्टफोलियो", Services: "सेवाएँ", About: "परिचय", Showreel: "शो-रील", Contact: "संपर्क", Booking: "बुकिंग" }
     : {};
   const translatedEyebrow = language === "hi" ? ({
     "THE CREATIVE BEHIND THE LENS": "कैमरे के पीछे की रचनात्मकता",
@@ -669,6 +670,9 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
   const [uploadAltHi, setUploadAltHi] = useState("");
   const [uploadIsPublic, setUploadIsPublic] = useState(false);
   const [uploadIsCover, setUploadIsCover] = useState(false);
+  const [uploadAcknowledged, setUploadAcknowledged] = useState(false);
+  const [storage, setStorage] = useState<"checking"|"configured"|"unavailable">("checking");
+  const videoUpload = uploadFile?.type.startsWith("video/") === true;
 
   const load = async () => {
     setLoading(true);
@@ -682,13 +686,21 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       setMedia(data.media ?? []);
       setSelectedProjectId(current => current || data.projects?.[0]?.id || "");
       setProject(current => ({ ...current, categorySlug: current.categorySlug || data.categories?.[0]?.slug || "" }));
-      setMessage("");
     } catch {
       setMessage("Portfolio database is unavailable. Check the schema migration and try again.");
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    if(!canPublish)return;
+    const controller=new AbortController();
+    fetch("/api/admin/system-status",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
+      .then(async r=>r.ok?(await r.json()).mediaStorageConfigured===true:false)
+      .then(configured=>{if(!controller.signal.aborted)setStorage(configured?"configured":"unavailable");})
+      .catch(()=>{if(!controller.signal.aborted)setStorage("unavailable");});
+    return ()=>controller.abort();
+  }, []);
 
   const saveProject = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -735,7 +747,9 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
 
   const uploadMedia = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedProjectId || !uploadFile || saving) return;
+    if (!canPublish || !selectedProjectId || !uploadFile || saving || storage !== "configured" || !uploadAcknowledged) return;
+    if (!uploadFile.size || uploadFile.size > 20 * 1024 * 1024) { setMessage("Choose a file no larger than 20 MiB."); return; }
+    const target = event.currentTarget;
     setSaving(true);
     setMessage("");
     try {
@@ -746,26 +760,30 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       form.append("altHi", uploadAltHi);
       form.append("sortOrder", "0");
       form.append("isPublic", String(uploadIsPublic));
-      form.append("isCover", String(uploadIsCover));
+      form.append("isCover", String(uploadIsCover && !videoUpload));
+      form.append("publicAssetAcknowledged", "true");
       const response = await fetch("/api/admin/projects/media/upload", {
         method: "POST", credentials: "same-origin", body: form
       });
-      const data = await response.json() as { error?: string };
+      const data = await response.json() as { error?: string; previewUrl?:string; isCover?:boolean };
       if (!response.ok) {
         if (data.error === "media_storage_not_configured") throw new Error("storage_not_configured");
         throw new Error(data.error || "upload_failed");
       }
+      const savedSlug=projects.find(item=>item.id===selectedProjectId)?.slug;
+      if(data.isCover&&data.previewUrl&&savedSlug){const cover=data.previewUrl;setProject(old=>old.slug===savedSlug?{...old,coverImageUrl:cover}:old);}
       setUploadFile(null);
       setUploadAltEn("");
       setUploadAltHi("");
       setUploadIsPublic(false);
       setUploadIsCover(false);
-      setMessage("File uploaded to private object storage.");
+      setUploadAcknowledged(false);target.reset();
+      setMessage("Uploaded to the public media library. The project visibility setting controls whether it is listed on the website.");
       await load();
     } catch (error) {
       setMessage(error instanceof Error && error.message === "storage_not_configured"
-        ? "Direct uploads are not active: the Cloudflare R2 bucket is not configured. URL-based media management remains available."
-        : "Upload failed. Use a supported image/video file under 20 MB and check storage configuration.");
+        ? "Direct upload needs a configured GitHub media connection. You can still attach an approved HTTPS media URL."
+        : "Upload failed. Check the file type, size, and media connection. No upload was confirmed.");
     } finally { setSaving(false); }
   };
 
@@ -807,7 +825,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
   const selectedMedia = media.filter(item => item.project_id === selectedProjectId);
   return <section className="service-card" style={{ marginTop: 30 }}>
     <p className="eyebrow"><span/> PORTFOLIO MANAGEMENT</p><h2>Projects & hosted media</h2>
-    <p className="section-subtitle">Create draft/published portfolio projects and manage HTTPS media URLs. Direct file uploads are unavailable until R2 storage is enabled and approved.</p>
+    <p className="section-subtitle">Save a draft first. The owner can upload an approved public file, set an image as cover, then publish the project.</p>
     {loading && <p className="section-subtitle">Loading projects…</p>}
     {!loading && <form onSubmit={saveProject}>
       <h3 style={{ marginTop: 20 }}>Create or update project</h3>
@@ -826,11 +844,11 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Title · Hindi
           <input required maxLength={120} value={project.titleHi} onChange={e => setProject({ ...project, titleHi: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
-        <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Cover image HTTPS URL
-          <input required type="url" value={project.coverImageUrl} onChange={e => setProject({ ...project, coverImageUrl: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
+        <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Cover image HTTPS URL (required to publish)
+          <input required={project.status==="published"} type="url" value={project.coverImageUrl} onChange={e => setProject({ ...project, coverImageUrl: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Status
-          <select disabled={!canPublish && project.status === "published"} value={project.status} onChange={e => setProject({ ...project, status: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}><option value="draft">Draft</option><option value="published">Published</option></select>
+          <select disabled={!canPublish} value={project.status} onChange={e => setProject({ ...project, status: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}><option value="draft">Draft</option><option value="published" disabled={!canPublish}>Published</option></select>
         </label>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Description · English
           <textarea maxLength={2000} rows={3} value={project.descriptionEn} onChange={e => setProject({ ...project, descriptionEn: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
@@ -852,7 +870,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       <h3>Existing projects</h3>
       {projects.length === 0 ? <p className="section-subtitle">No projects have been added yet.</p> : <div className="services-grid">{projects.map(item => <article className="service-card" key={item.id}>
         <h3>{item.title_en || item.slug}</h3><p className="section-subtitle">{item.category_slug} · {item.status}</p><p>{item.description_en}</p>
-        <button className="button button-outline" type="button" onClick={() => {
+        <button className="button button-outline" type="button" disabled={saving} onClick={() => {
           setSelectedProjectId(item.id);
           setProject({ slug: item.slug, categorySlug: item.category_slug, titleEn: item.title_en || "", titleHi: item.title_hi || "", descriptionEn: item.description_en || "", descriptionHi: item.description_hi || "", coverImageUrl: item.cover_image_url, status: item.status, isFeatured: item.is_featured === 1, location: item.location || "", projectDate: item.project_date || "", demoLabel: item.demo_label || "Portfolio" });
         }}>Edit / manage media</button>
@@ -886,12 +904,17 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       </div>
       <button className="button button-outline" type="submit" disabled={saving || !selectedProjectId} style={{ marginTop: 18 }}>Add media URL</button>
     </form>
-    <form onSubmit={uploadMedia} style={{ marginTop: 28 }}>
-      <h3>Upload image or video</h3>
-      <p className="section-subtitle">Supported: JPEG, PNG, WebP, GIF, MP4 and WebM; maximum 20 MB. Upload stays disabled until an R2 bucket is configured.</p>
+    <section id="asset-upload" className="asset-upload-card">
+    <h3>Upload to the media library</h3>
+    <p>{selectedProjectId?("Project: "+(projects.find(item=>item.id===selectedProjectId)?.title_en||projects.find(item=>item.id===selectedProjectId)?.slug||"selected project")):"Save a draft project above, then upload its first image or video."}</p>
+    {!canPublish&&<p>Direct public uploads are owner-only. Editors can attach approved hosted URLs to drafts.</p>}
+    {canPublish&&storage==="checking"&&<p role="status">Checking the GitHub media connection…</p>}
+    {canPublish&&storage==="unavailable"&&<p className="form-notice" role="status">Direct file upload is not available. Use Add media URL above for an approved public file.</p>}
+    {canPublish&&storage==="configured"&&<form onSubmit={uploadMedia}>
+      <p className="form-notice"><strong>Uploaded files are public.</strong> Keeping an item in draft hides it on this website, not at its direct URL. Only upload media you have permission to publish. JPEG, PNG, WebP, GIF, MP4 or WebM; max 20 MiB.</p>
       <div className="services-grid" style={{ marginTop: 16 }}>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Choose file
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => setUploadFile(e.target.files?.[0] ?? null)} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);setUploadAcknowledged(false);setUploadIsCover(false);}} />
         </label>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Alt text · English
           <input maxLength={250} value={uploadAltEn} onChange={e => setUploadAltEn(e.target.value)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
@@ -903,11 +926,13 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
           <input type="checkbox" disabled={!canPublish} checked={uploadIsPublic} onChange={e => setUploadIsPublic(e.target.checked || uploadIsCover)} /> Publish this media
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-          <input type="checkbox" disabled={!canPublish} checked={uploadIsCover} onChange={e => { setUploadIsCover(e.target.checked); if (e.target.checked) setUploadIsPublic(true); }} /> Use as project cover (image only)
+          <input type="checkbox" disabled={!canPublish||videoUpload} checked={uploadIsCover} onChange={e => { setUploadIsCover(e.target.checked); if (e.target.checked) setUploadIsPublic(true); }} /> Use as project cover (image only)
         </label>
       </div>
-      <button className="button button-outline" type="submit" disabled={saving || !uploadFile || !selectedProjectId} style={{ marginTop: 18 }}>{saving ? "Uploading…" : "Upload media"}</button>
-    </form>
+      <label className="asset-consent"><input type="checkbox" checked={uploadAcknowledged} onChange={e=>setUploadAcknowledged(e.target.checked)}/> I have permission to publish this file and understand it will be publicly accessible.</label>
+      <button className="button button-gold" type="submit" disabled={saving || !uploadFile || !selectedProjectId || !uploadAcknowledged}>{saving ? "Uploading…" : "Upload public file"}</button>
+    </form>}
+    </section>
     <div style={{ marginTop: 28 }}>
       <h3>Media items</h3>
       {selectedMedia.length === 0 ? <p className="section-subtitle">No media URLs are attached to this project yet.</p> : selectedMedia.map(item => <article className="service-card" key={item.id} style={{ marginTop: 12 }}>
@@ -998,7 +1023,7 @@ function AdminSystemStatus() {
     ["Enquiry schema + consent", data.enquirySchemaReady],
     ["Portfolio schema", data.portfolioSchemaReady],
     ["CMS tables", data.contentTablesReady],
-    ["R2 media storage", data.mediaStorageConfigured],
+    ["GitHub media connection configured", data.mediaStorageConfigured],
     ["Setup secret", data.adminSetupSecretConfigured],
   ] as Array<[string, boolean]> : [];
   return <section className="service-card" style={{ marginTop: 24 }}>
@@ -1210,7 +1235,11 @@ function AdminDashboardPage() {
         <p className="section-subtitle">Role: {adminRole}. Editors can save drafts; only the owner can publish or manage admin accounts.</p>
         <button type="button" className="button button-outline" onClick={logout}><LogOut size={15}/> Sign out</button>
       </div>
-      <section style={{ marginTop: 32 }}>
+      <nav className="admin-workspace-nav" aria-label="Admin workspace">
+        <a href="#admin-bookings">Bookings</a><a href="#asset-upload">Asset upload</a><a href="#admin-enquiries">Enquiries</a><a href="#admin-system">System status</a>
+      </nav>
+      <AdminBookingManager />
+      <section id="admin-enquiries" style={{ marginTop: 32 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           <div><p className="eyebrow"><span/>PRIVATE CUSTOMER DATA</p><h2 style={{ margin: 0 }}>Project Enquiries</h2></div>
           <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12 }}>
@@ -1247,8 +1276,7 @@ function AdminDashboardPage() {
           </div>
         </article>)}
       </section>
-      <AdminBookingManager />
-      <AdminSystemStatus />
+      <div id="admin-system"><AdminSystemStatus /></div>
       <AdminHomeContentEditor canPublish={adminRole === "owner"} />
       <AdminSecondaryContentEditor canPublish={adminRole === "owner"} />
       <AdminPortfolioManager canPublish={adminRole === "owner"} />
@@ -1265,11 +1293,12 @@ function AdminDashboardPage() {
 type BookingSlot = { id: string; service_slug: string; slot_date: string; starts_at: string; ends_at: string };
 type CustomerBooking = { id: string; service_slug: string; status: string; customer_note: string; admin_note: string; slot_date: string; starts_at: string; ends_at: string; created_at: string };
 const bookingServices = [
-  ["photography","Photography"],["videography","Videography"],["photo-editing","Photo editing"],["video-editing","Video editing"]
+  ["photography","Photography","फोटोग्राफी"],["videography","Videography","वीडियोग्राफी"],["photo-editing","Photo editing","फोटो एडिटिंग"],["video-editing","Video editing","वीडियो एडिटिंग"]
 ] as const;
 
 function CustomerBookingPage() {
-  const language = getSiteLanguage();
+  const language = getSiteLanguage(), hi = language === "hi";
+  const t = (en: string, hindi: string) => hi ? hindi : en;
   const unavailableCopy = getBookingUnavailableCopy(language);
   const [mode,setMode] = useState<"login"|"register">("register");
   const [customer,setCustomer] = useState<{full_name:string;email:string}|null>(null);
@@ -1278,7 +1307,7 @@ function CustomerBookingPage() {
   const [phone,setPhone] = useState("");
   const [password,setPassword] = useState("");
   const [service,setService] = useState("photography");
-  const [from,setFrom] = useState(new Date().toISOString().slice(0,10));
+  const [from,setFrom] = useState(() => studioDate());
   const [slots,setSlots] = useState<BookingSlot[]>([]);
   const [slotId,setSlotId] = useState("");
   const [note,setNote] = useState("");
@@ -1287,124 +1316,233 @@ function CustomerBookingPage() {
   const [busy,setBusy] = useState(false);
   const [serviceReady,setServiceReady] = useState(false);
   const [readinessChecked,setReadinessChecked] = useState(false);
-  useEffect(()=>{fetch("/api/ready",{cache:"no-store"}).then(async r=>{if(!r.ok)return false;const d=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean}};return d.readiness==="ready"&&d.capabilities?.customerBooking===true;}).then(setServiceReady).catch(()=>setServiceReady(false)).finally(()=>setReadinessChecked(true));},[]);
-  const to = new Date(Date.now()+60*86400000).toISOString().slice(0,10);
-  const loadBookings = async () => {
-    const r = await fetch("/api/customer/bookings",{credentials:"same-origin",cache:"no-store"});
-    if(r.ok){const d=await r.json() as {bookings:CustomerBooking[]};setBookings(d.bookings||[]);}
+  const [checkingSession,setCheckingSession] = useState(true);
+  const [slotState,setSlotState] = useState<"loading"|"ready"|"error">("loading");
+  const [slotsVersion,setSlotsVersion] = useState(0);
+  const [historyError,setHistoryError] = useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/api/ready",{cache:"no-store",signal:controller.signal}).then(async r=>{
+      if(!r.ok)return false;
+      const d=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean}};
+      return d.readiness==="ready"&&d.capabilities?.customerBooking===true;
+    }).then(ready=>{if(!controller.signal.aborted)setServiceReady(ready);}).catch(()=>undefined)
+      .finally(()=>{if(!controller.signal.aborted)setReadinessChecked(true);});
+    return ()=>controller.abort();
+  },[]);
+  const loadBookings = async (signal?: AbortSignal) => {
+    try{
+      const r = await fetch("/api/customer/bookings",{credentials:"same-origin",cache:"no-store",signal});
+      if(!r.ok)throw new Error();
+      const d=await r.json() as {bookings:CustomerBooking[]};
+      if(!signal?.aborted){setBookings(d.bookings||[]);setHistoryError(false);}
+    }catch{if(!signal?.aborted)setHistoryError(true);}
   };
-  useEffect(()=>{if(!serviceReady)return;fetch("/api/customer/session",{credentials:"same-origin"}).then(async r=>r.ok?r.json():null).then(async d=>{if(d?.customer){setCustomer(d.customer);await loadBookings();}}).catch(()=>undefined);},[serviceReady]);
-  useEffect(()=>{if(!customer)return;fetch("/api/booking/slots?service="+encodeURIComponent(service)+"&from="+from+"&to="+to,{cache:"no-store"}).then(async r=>r.ok?r.json():{slots:[]}).then(d=>{setSlots(d.slots||[]);setSlotId("");}).catch(()=>setSlots([]));},[customer,service,from]);
+  useEffect(()=>{
+    if(!serviceReady)return;
+    const controller=new AbortController();
+    fetch("/api/customer/session",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
+      .then(async r=>r.ok?r.json():null).then(d=>{
+        if(d?.customer&&!controller.signal.aborted){setCustomer(d.customer);void loadBookings(controller.signal);}
+      }).catch(()=>undefined).finally(()=>{if(!controller.signal.aborted)setCheckingSession(false);});
+    return ()=>controller.abort();
+  },[serviceReady]);
+  useEffect(()=>{
+    if(!serviceReady||!from)return;
+    const controller=new AbortController();
+    setSlotState("loading");
+    const until = new Date(from+"T00:00:00Z");
+    if(Number.isNaN(until.getTime())){setSlotState("error");return;}
+    until.setUTCDate(until.getUTCDate()+60);
+    const params = new URLSearchParams({service,from,to:until.toISOString().slice(0,10)});
+    fetch("/api/booking/slots?"+params.toString(),{cache:"no-store",signal:controller.signal})
+      .then(async r=>{if(!r.ok)throw new Error();return r.json() as Promise<{slots:BookingSlot[]}>;})
+      .then(d=>{if(!controller.signal.aborted){const list=d.slots??[];setSlots(list);setSlotId(p=>list.some(s=>s.id===p)?p:"");setSlotState("ready");}})
+      .catch(()=>{if(!controller.signal.aborted){setSlots([]);setSlotId("");setSlotState("error");}});
+    return ()=>controller.abort();
+  },[serviceReady,service,from,slotsVersion]);
+  const failText=(code:string)=>code==="invalid_credentials"?t("Email or password is incorrect.","ईमेल या पासवर्ड सही नहीं है।")
+    :code==="email_already_registered"?t("This email already has an account. Sign in instead.","इस ईमेल का खाता पहले से है। साइन इन करें।")
+    :code==="slot_unavailable"||code==="slot_already_requested"?t("That time is no longer available. Choose another slot.","यह समय अब उपलब्ध नहीं है। दूसरा स्लॉट चुनें।")
+    :code==="customer_login_required"?t("Your session expired. Sign in again.","सेशन समाप्त हो गया। फिर साइन इन करें।")
+    :code==="validation_failed"?t("Check the details you entered and try again.","दी गई जानकारी जाँचकर फिर कोशिश करें।")
+    :t("Could not finish right now. Please try again.","अभी पूरा नहीं हो सका। फिर कोशिश करें।");
   const auth = async (e:FormEvent<HTMLFormElement>) => {
-    e.preventDefault();setBusy(true);setNotice("");
+    e.preventDefault();if(busy)return;setBusy(true);setNotice("");
     try{
       const r=await fetch("/api/customer/"+mode,{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({fullName:name,email,phone,password})});
-      const d=await r.json();if(!r.ok)throw new Error(d.error||"Account request failed");
-      setCustomer(d.customer);await loadBookings();setNotice("Signed in successfully.");
-    }catch(e){setNotice(e instanceof Error?e.message:"Could not sign in.");}
+      const d=await r.json();if(!r.ok)throw new Error(d.error||"account_failed");
+      setCustomer(d.customer);setPassword("");setNotice(t("You’re signed in. Choose a time and send a request.","साइन इन हो गया। समय चुनकर अनुरोध भेजें।"));void loadBookings();
+    }catch(e){setPassword("");setNotice(failText(e instanceof Error?e.message:"account_failed"));}
     finally{setBusy(false);}
   };
   const requestSlot = async (e:FormEvent<HTMLFormElement>) => {
-    e.preventDefault();if(!slotId)return;setBusy(true);setNotice("");
+    e.preventDefault();if(busy||!customer||!slotId||slotState!=="ready")return;setBusy(true);setNotice("");
+    const requestedSlot=slotId;
     try{
-      const r=await fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({slotId,note})});
-      const d=await r.json();if(!r.ok)throw new Error(d.error||"Booking request failed");
-      setNotice("Request sent. It is Pending and is not confirmed yet.");setNote("");await loadBookings();
-      setSlots(old=>old.filter(s=>s.id!==slotId));setSlotId("");
-    }catch(e){setNotice(e instanceof Error?e.message:"Could not request this slot.");}
-    finally{setBusy(false);}
+      const r=await fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({slotId:requestedSlot,note})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||"booking_failed");
+      setNotice(t("Request sent. It is pending until Golden Films confirms it.","अनुरोध भेज दिया। Golden Films की पुष्टि अभी बाकी है।"));
+      setNote("");setSlotId("");setSlots(old=>old.filter(s=>s.id!==requestedSlot));void loadBookings();
+    }catch(e){
+      const code=e instanceof Error?e.message:"booking_failed";setNotice(failText(code));
+      if(code==="customer_login_required"){setCustomer(null);setMode("login");}
+      if(code==="slot_unavailable"||code==="slot_already_requested")setSlotsVersion(n=>n+1);
+    }finally{setBusy(false);}
   };
-  const logout=async()=>{await fetch("/api/customer/logout",{method:"POST",credentials:"same-origin"});setCustomer(null);setBookings([]);};
-  if(!readinessChecked) return <SiteFrame eyebrow={language === "hi" ? "ग्राहक बुकिंग" : "CUSTOMER BOOKING"} title={language === "hi" ? "बुकिंग की उपलब्धता" : "Booking availability"}><p className="section-subtitle">{language === "hi" ? "बुकिंग सेवा की उपलब्धता जाँची जा रही है…" : "Checking booking service availability…"}</p></SiteFrame>;
-  if(!serviceReady) return <SiteFrame eyebrow={unavailableCopy.eyebrow} title={unavailableCopy.title}>
-    <div className="service-card" style={{maxWidth:720}}>
-      <p className="section-subtitle">{unavailableCopy.description}</p>
-      <p><a className="button button-gold" href={localizedPath(availabilityPath, language)}>{language === "hi" ? "उपलब्धता पूछें" : "Check availability"} <ArrowRight size={15}/></a></p>
-      <div className="contact-methods" style={{marginTop:24}}>
-        <a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a>
-        <a href="tel:+918949800427">Call +91 89498 00427</a>
-        <a href="mailto:prem92006@gmail.com">prem92006@gmail.com</a>
-      </div>
+  const logout=async()=>{
+    if(busy)return;setBusy(true);
+    try{
+      const r=await fetch("/api/customer/logout",{method:"POST",credentials:"same-origin"});
+      if(!r.ok)throw new Error();
+      setCustomer(null);setBookings([]);setName("");setEmail("");setPhone("");setPassword("");setNote("");setNotice(t("Signed out.","साइन आउट हो गया।"));
+    }catch{setNotice(t("Sign out failed. Try again.","साइन आउट नहीं हुआ। फिर कोशिश करें।"));}finally{setBusy(false);}
+  };
+  const heading=t("Request a photography slot","फोटोग्राफी स्लॉट का अनुरोध करें");
+  if(!readinessChecked)return <SiteFrame eyebrow={t("CUSTOMER BOOKING","ग्राहक बुकिंग")} title={t("Booking availability","बुकिंग की उपलब्धता")}><p role="status">{t("Checking booking service availability…","बुकिंग सेवा की उपलब्धता जाँची जा रही है…")}</p></SiteFrame>;
+  if(!serviceReady)return <SiteFrame eyebrow={unavailableCopy.eyebrow} title={unavailableCopy.title}><div className="service-card"><p>{unavailableCopy.description}</p><a className="button button-gold" href={localizedPath(availabilityPath,language)}>{t("Check availability","उपलब्धता पूछें")} <ArrowRight size={15}/></a></div></SiteFrame>;
+  return <SiteFrame eyebrow={t("THE GOLDEN FILMS BOOKING DESK","गोल्डन फिल्म्स बुकिंग")} title={heading}>
+    <p className="booking-intro">{t("Choose a time, sign in, and send your request. Golden Films confirms it manually. No online payment.","समय चुनें, साइन इन करें और अनुरोध भेजें। Golden Films पुष्टि करेगा। कोई ऑनलाइन पेमेंट नहीं।")}</p>
+    <div className="booking-layout">
+      <section className="service-card booking-card" aria-labelledby="slots-heading">
+        <p className="eyebrow">01 · {t("Availability","उपलब्धता")}</p><h2 id="slots-heading">{t("Choose your time","अपना समय चुनें")}</h2>
+        <div className="booking-filters">
+          <label>{t("Service","सेवा")}<select disabled={busy} value={service} onChange={e=>{setService(e.target.value);setSlotId("");}}>{bookingServices.map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</select></label>
+          <label>{t("Starting from","इस तारीख से")}<input disabled={busy} type="date" min={studioDate()} value={from} onChange={e=>{if(e.target.value){setFrom(e.target.value);setSlotId("");}}}/></label>
+        </div>
+        {slotState==="loading"&&<p role="status">{t("Loading slots…","स्लॉट लोड हो रहे हैं…")}</p>}
+        {slotState==="error"&&<div role="status"><p>{t("Could not load availability.","उपलब्धता लोड नहीं हुई।")}</p><button type="button" className="button button-outline" onClick={()=>setSlotsVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
+        {slotState==="ready"&&slots.length===0&&<p className="booking-empty">{t("No slots for this selection. Try a different service or date.","इस विकल्प के लिए कोई स्लॉट नहीं है। दूसरी सेवा या तारीख चुनें।")}</p>}
+        {slotState==="ready"&&slots.length>0&&<fieldset className="booking-slot-list"><legend>{t("Available slots · IST","उपलब्ध स्लॉट · IST")}</legend>{slots.map(s=><label className="booking-slot" key={s.id}>
+          <input type="radio" name="booking-slot-choice" disabled={busy} checked={slotId===s.id} onChange={()=>setSlotId(s.id)}/>
+          <span><strong>{slotDateLabel(s.slot_date,language)}</strong><small>{slotTimeLabel(s.starts_at,s.ends_at,language)}</small></span>
+        </label>)}</fieldset>}
+      </section>
+      <section className="service-card booking-card" id="booking-account" aria-labelledby="account-heading">
+        <p className="eyebrow">02 · {t(customer?"Booking request":"Your account",customer?"बुकिंग अनुरोध":"आपका खाता")}</p>
+        {checkingSession?<p role="status">{t("Checking your session…","सेशन जाँचा जा रहा है…")}</p>:!customer?<><h2 id="account-heading">{t("Continue with an account","खाते से आगे बढ़ें")}</h2>
+          <div className="filter-row" role="group" aria-label={t("Account options","खाते के विकल्प")}>
+            <button type="button" className={"filter-chip "+(mode==="register"?"active":"")} aria-pressed={mode==="register"} disabled={busy} onClick={()=>{setMode("register");setPassword("");setNotice("");}}>{t("Create account","खाता बनाएँ")}</button>
+            <button type="button" className={"filter-chip "+(mode==="login"?"active":"")} aria-pressed={mode==="login"} disabled={busy} onClick={()=>{setMode("login");setPassword("");setNotice("");}}>{t("Sign in","साइन इन")}</button>
+          </div>
+          <form className="enquiry-form" onSubmit={auth}>
+            {mode==="register"&&<><label>{t("Full name","पूरा नाम")}<input required minLength={2} maxLength={100} autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>{t("Phone","फोन")}<input required type="tel" autoComplete="tel" maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
+            <label>{t("Email","ईमेल")}<input required type="email" autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+            <label>{t("Password","पासवर्ड")}<input required type="password" autoComplete={mode==="register"?"new-password":"current-password"} minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/>{mode==="register"&&<small>{t("At least 12 characters.","कम से कम 12 अक्षर।")}</small>}</label>
+            <button className="button button-gold" disabled={busy}>{busy?t("Please wait…","कृपया रुकें…"):mode==="register"?t("Create account","खाता बनाएँ"):t("Sign in","साइन इन")}</button>
+          </form>
+        </>:<><div className="booking-account-heading"><h2 id="account-heading">{customer.full_name}</h2><button type="button" className="button button-outline" disabled={busy} onClick={logout}>{t("Sign out","साइन आउट")}</button></div>
+          <p className="section-subtitle">{t("Choose an available slot, then send your request.","उपलब्ध स्लॉट चुनें, फिर अनुरोध भेजें।")}</p>
+          <form className="enquiry-form" onSubmit={requestSlot}>
+            <label>{t("Event details (optional)","इवेंट की जानकारी (वैकल्पिक)")}<textarea rows={3} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} placeholder={t("Venue or special requirements","स्थान या खास ज़रूरतें")}/></label>
+            <button className="button button-gold" disabled={busy||!slotId||slotState!=="ready"}>{busy?t("Sending…","भेज रहे हैं…"):t("Send booking request","बुकिंग का अनुरोध भेजें")}</button>
+          </form>
+        </>}
+        {notice&&<p className="form-notice" role="status">{notice}</p>}
+      </section>
     </div>
-  </SiteFrame>;
-  return <SiteFrame eyebrow="CUSTOMER BOOKING" title="Request a photography slot">
-    <p className="section-subtitle">Choose an available date and time. Your request stays Pending until Golden Films manually confirms it. No online payment is taken.</p>
-    {!customer ? <section className="page-section"><div className="service-card" style={{maxWidth:620}}>
-      <div className="filter-row"><button className={"filter-chip "+(mode==="register"?"active":"")} type="button" onClick={()=>setMode("register")}>Create account</button><button className={"filter-chip "+(mode==="login"?"active":"")} type="button" onClick={()=>setMode("login")}>Sign in</button></div>
-      <form className="enquiry-form" onSubmit={auth}>
-        {mode==="register"&&<><label>Full name<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><label>Phone<input required type="tel" value={phone} onChange={e=>setPhone(e.target.value)} maxLength={30}/></label></>}
-        <label>Email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254}/></label>
-        <label>Password<input required type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={12} maxLength={128}/><small>At least 12 characters.</small></label>
-        <button className="button button-gold" disabled={busy}>{busy?"Please wait…":mode==="register"?"Create account":"Sign in"}</button>
-      </form>
-    </div></section> : <>
-      <section className="page-section"><div className="service-card"><div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><p className="eyebrow">SIGNED IN</p><h2>{customer.full_name}</h2><p>{customer.email}</p></div><button className="button button-outline" type="button" onClick={logout}>Sign out</button></div></div></section>
-      <section className="page-section"><p className="eyebrow"><span/>REQUEST A SLOT</p><h2>Choose your preferred time</h2>
-        <form className="enquiry-form service-card" onSubmit={requestSlot}>
-          <label>Service<select value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-          <label>Start date<input type="date" min={new Date().toISOString().slice(0,10)} value={from} onChange={e=>setFrom(e.target.value)}/></label>
-          <label>Available slot<select required value={slotId} onChange={e=>setSlotId(e.target.value)}><option value="">Choose an available slot</option>{slots.map(s=><option key={s.id} value={s.id}>{s.slot_date} · {s.starts_at}–{s.ends_at}</option>)}</select></label>
-          {slots.length===0&&<p className="section-subtitle">No available slots are currently listed for this service and date range. Please check again later.</p>}
-          <label>Notes (optional)<textarea rows={3} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} placeholder="Location, event details or preferences"/></label>
-          <button className="button button-gold" disabled={busy||!slotId}>{busy?"Sending…":"Request slot (no payment)"}</button>
-        </form>
-      </section>
-      <section className="page-section"><p className="eyebrow"><span/>YOUR REQUESTS</p><h2>Booking status</h2>
-        {bookings.length===0?<p className="section-subtitle">You have not requested a slot yet.</p>:<div className="services-grid">{bookings.map(b=><article className="service-card" key={b.id}><p className="eyebrow">{b.service_slug.replaceAll("-"," ")}</p><h3>{b.slot_date} · {b.starts_at}–{b.ends_at}</h3><p><strong>Status: {b.status.toUpperCase()}</strong></p>{b.customer_note&&<p>{b.customer_note}</p>}{b.admin_note&&<p>Admin note: {b.admin_note}</p>}</article>)}</div>}
-      </section>
-    </>}
-    {notice&&<p className="form-notice" role="status">{notice}</p>}
+    {customer&&<section className="page-section" aria-labelledby="booking-history-heading"><p className="eyebrow">03 · {t("YOUR REQUESTS","आपके अनुरोध")}</p>
+      <h2 id="booking-history-heading">{t("Booking status","बुकिंग की स्थिति")}</h2>
+      {historyError?<p role="status">{t("Could not refresh requests.","अनुरोध लोड नहीं हुए।")} <button className="button button-outline" type="button" onClick={()=>void loadBookings()}>{t("Retry","फिर कोशिश करें")}</button></p>
+      :bookings.length===0?<p>{t("You have not sent a booking request yet.","आपने अभी कोई बुकिंग अनुरोध नहीं भेजा है।")}</p>
+      :<div className="services-grid">{bookings.map(b=><article className="service-card" key={b.id}><span className={"booking-status status-"+b.status}>{bookingStatus[b.status]?.[hi?1:0]??b.status}</span><h3>{slotDateLabel(b.slot_date,language)}</h3><p>{slotTimeLabel(b.starts_at,b.ends_at,language)}</p>{b.admin_note&&<p>{b.admin_note}</p>}</article>)}</div>}
+    </section>}
   </SiteFrame>;
 }
 
 function AdminBookingManager() {
   const [bookings,setBookings]=useState<Array<CustomerBooking & {full_name:string;email:string;phone:string}>>([]);
   const [slots,setSlots]=useState<Array<BookingSlot & {status:string;active_requests:number}>>([]);
-  const [service,setService]=useState("photography");
-  const [date,setDate]=useState(new Date(Date.now()+86400000).toISOString().slice(0,10));
-  const [start,setStart]=useState("10:00");const [end,setEnd]=useState("11:00");
-  const [notes,setNotes]=useState<Record<string,string>>({});const [message,setMessage]=useState("");
-  const [bookingSetup,setBookingSetup]=useState<"checking"|"ready"|"pending"|"unavailable">("checking");
-  const reload=async()=>{const [b,s]=await Promise.all([fetch("/api/admin/bookings",{credentials:"same-origin"}),fetch("/api/admin/slots",{credentials:"same-origin"})]);if(!b.ok||!s.ok)throw new Error("Booking admin API unavailable");const bd=await b.json();const sd=await s.json();setBookings(bd.bookings||[]);setSlots(sd.slots||[]);};
-  useEffect(()=>{
-    const controller=new AbortController();
-    fetch("/api/ready",{cache:"no-store",signal:controller.signal})
-      .then(async response=>{
-        if(!response.ok)throw new Error("Booking readiness is unavailable");
-        const data=await response.json() as {readiness?:string;capabilities?:{customerBooking?:boolean}};
-        if(data.readiness!=="ready")throw new Error("Booking readiness is unavailable");
-        if(data.capabilities?.customerBooking!==true){setBookingSetup("pending");return;}
-        setBookingSetup("ready");await reload();
-      })
-      .catch(error=>{if(!controller.signal.aborted){setBookingSetup("unavailable");setMessage(error.message);}});
-    return ()=>controller.abort();
-  },[]);
-  const addSlot=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();setMessage("");try{const r=await fetch("/api/admin/slots",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({serviceSlug:service,date,startsAt:start,endsAt:end})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Slot creation failed");setMessage("Slot added.");await reload();}catch(e){setMessage(e instanceof Error?e.message:"Slot creation failed.");}};
-  const change=async(id:string,status:string)=>{try{const r=await fetch("/api/admin/bookings/status",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({id,status,adminNote:notes[id]||""})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Status update failed");setNotes(previous=>({...previous,[id]:""}));setMessage("Booking updated.");await reload();}catch(e){setMessage(e instanceof Error?e.message:"Update failed.");}};
-  const block=async(id:string,status:string)=>{try{const r=await fetch("/api/admin/slots/status",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({id,status})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Slot update failed");await reload();}catch(e){setMessage(e instanceof Error?e.message:"Slot update failed.");}};
-  if(bookingSetup!=="ready")return <section className="page-section">
-    <p className="eyebrow"><span/>CUSTOMER BOOKINGS</p><h2>Booking setup</h2>
-    <article className="service-card" role="status">
-      <h3>{bookingSetup==="checking"?"Checking availability":bookingSetup==="pending"?"Online booking is not yet enabled":"Booking setup could not be checked"}</h3>
-      <p>{bookingSetup==="pending"?"The booking database is not ready in this environment. The public WhatsApp enquiry flow remains available, and other admin features are unaffected.":bookingSetup==="unavailable"?message:"Please wait."}</p>
-    </article>
-  </section>;
-  return <section className="page-section"><p className="eyebrow"><span/>CUSTOMER BOOKINGS</p><h2>Manual slot management</h2>
-    <article className="service-card"><h3>Create an available slot</h3><form className="enquiry-form" onSubmit={addSlot}>
-      <label>Service<select value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-      <label>Date<input type="date" required min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)}/></label>
-      <div className="form-grid"><label>Starts at<input type="time" required value={start} onChange={e=>setStart(e.target.value)}/></label><label>Ends at<input type="time" required value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
-      <button className="button button-gold">Add slot</button>
-    </form></article>
-    <h3 style={{marginTop:28}}>Booking requests</h3>
-    {bookings.length===0?<p className="section-subtitle">No booking requests yet.</p>:bookings.map(b=><article className="service-card" key={b.id} style={{marginTop:14}}>
-      <p className="eyebrow">{b.status.toUpperCase()} · {b.service_slug}</p><h3>{b.full_name}</h3><p>{b.email} · {b.phone}</p><p>{b.slot_date} · {b.starts_at}–{b.ends_at}</p>{b.customer_note&&<p>{b.customer_note}</p>}
-      <label>Customer-visible response<input value={notes[b.id]??""} onChange={e=>{const value=e.target.value;setNotes(previous=>({...previous,[b.id]:value}));}} maxLength={1000} placeholder="Optional response note"/></label>
-      <div className="filter-row" style={{marginTop:12}}>{b.status==="pending"?<><button className="button button-gold" onClick={()=>void change(b.id,"confirmed")}>Confirm</button><button className="button button-outline" onClick={()=>void change(b.id,"rejected")}>Reject</button></>:b.status==="confirmed"?<><button className="button button-outline" onClick={()=>void change(b.id,"completed")}>Mark complete</button><button className="button button-outline" onClick={()=>void change(b.id,"cancelled")}>Cancel booking</button></>:null}</div>
-    </article>)}
-    <h3 style={{marginTop:28}}>Available slots</h3>
-    {slots.map(s=><article className="service-card" key={s.id} style={{marginTop:10,display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>{s.service_slug} · {s.slot_date} · {s.starts_at}–{s.ends_at} · {s.status} · {s.active_requests} active</span>{s.status==="available"?<button className="button button-outline" onClick={()=>void block(s.id,"blocked")}>Block</button>:<button className="button button-outline" onClick={()=>void block(s.id,"available")}>Unblock</button>}</article>)}
+  const [service,setService]=useState("photography"), [date,setDate]=useState(()=>studioDate(1));
+  const [start,setStart]=useState("10:00"), [end,setEnd]=useState("11:00");
+  const [notes,setNotes]=useState<Record<string,string>>({});
+  const [message,setMessage]=useState(""), [active,setActive]=useState("");
+  const [setup,setSetup]=useState<"checking"|"ready"|"pending"|"unavailable">("checking");
+  const [view,setView]=useState<"pending"|"all">("pending");
+  const appendError=(code:string)=>({
+    booking_state_conflict:"This request changed since it was loaded. Refresh and review it before trying again.",
+    booking_not_pending:"This request is no longer pending.",
+    slot_has_active_booking:"You cannot block a slot with an active request.",
+    slot_exists:"A slot already uses these details.",
+    validation_failed:"Check the date, time, and service and try again.",
+  })[code as "booking_state_conflict"] || "Could not complete the update. Refresh to check the latest status.";
+  const reload=async(signal?:AbortSignal)=>{
+    const opts={credentials:"same-origin" as const,cache:"no-store" as const,signal};
+    const [b,s]=await Promise.all([fetch("/api/admin/bookings",opts),fetch("/api/admin/slots",opts)]);
+    if(!b.ok||!s.ok)throw new Error("Booking data could not load.");
+    const [bd,sd]=await Promise.all([b.json(),s.json()]);
+    if(!signal?.aborted){setBookings(bd.bookings||[]);setSlots(sd.slots||[]);}
+  };
+  const check=async(signal?:AbortSignal)=>{
+    setSetup("checking");
+    try{
+      const r=await fetch("/api/ready",{cache:"no-store",signal});
+      if(!r.ok)throw new Error();
+      const data=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean}};
+      if(data.readiness!=="ready")throw new Error();
+      if(signal?.aborted)return;
+      if(data.capabilities?.customerBooking!==true){setSetup("pending");return;}
+      await reload(signal);
+      if(!signal?.aborted)setSetup("ready");
+    }catch{if(!signal?.aborted)setSetup("unavailable");}
+  };
+  useEffect(()=>{const c=new AbortController();void check(c.signal);return ()=>c.abort();},[]);
+  const mutate=async(key:string,url:string,body:Record<string,string>,success:string)=>{
+    if(active)return false;
+    setActive(key);setMessage("");
+    try{
+      const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify(body)});
+      const data=await r.json();
+      if(!r.ok){setMessage(appendError(data.error));return false;}
+      try{await reload();setMessage(success);}catch{setMessage(success+" The list could not refresh. Refresh this page before acting again.");setSetup("unavailable");}
+      return true;
+    }catch{setMessage("Could not verify whether that update finished. Refresh before trying again.");setSetup("unavailable");return false;}
+    finally{setActive("");}
+  };
+  const addSlot=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(end<=start||date<studioDate()){setMessage("Choose a future date or today, and an end time after the start.");return;}void mutate("add","/api/admin/slots",{serviceSlug:service,date,startsAt:start,endsAt:end},"Slot added.");};
+  const change=async(id:string,status:string)=>{
+    if(["rejected","cancelled"].includes(status)&&!window.confirm(status==="rejected"?"Decline this booking request?":"Cancel this confirmed booking?"))return;
+    const ok=await mutate(id,"/api/admin/bookings/status",{id,status,adminNote:notes[id]||""},"Booking marked "+status+".");
+    if(ok)setNotes(previous=>({...previous,[id]:""}));
+  };
+  const block=(id:string,status:string)=>void mutate(id,"/api/admin/slots/status",{id,status},status==="blocked"?"Slot blocked.":"Slot opened.");
+  const pending=bookings.filter(row=>row.status==="pending");
+  const shown=view==="pending"?pending:bookings;
+  const label=(id:string)=>bookingServices.find(([key])=>key===id)?.[1]??id;
+  return <section id="admin-bookings" className="page-section">
+    <p className="eyebrow">OWNER WORKSPACE</p><h2>Customer bookings</h2>
     {message&&<p className="form-notice" role="status">{message}</p>}
+    {setup!=="ready"?<article className="service-card" role="status"><h3>{setup==="checking"?"Checking booking setup":setup==="pending"?"Online booking is not enabled here":"Could not load booking management"}</h3>
+      {setup==="pending"&&<p>The current environment has no booking schema. Other admin features still work.</p>}
+      {setup==="unavailable"&&<button className="button button-outline" type="button" onClick={()=>void check()}>Reload bookings</button>}</article>:<>
+      <div className="booking-layout">
+        <article className="service-card booking-card"><p className="eyebrow">TIME ZONE · IST</p><h3>Open a slot</h3><form className="enquiry-form" onSubmit={addSlot}>
+          <label>Service<select disabled={!!active} value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+          <label>Date<input disabled={!!active} type="date" required min={studioDate()} value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <div className="booking-filters"><label>Starts at<input disabled={!!active} type="time" required value={start} onChange={e=>setStart(e.target.value)}/></label><label>Ends at<input disabled={!!active} type="time" required value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
+          <button className="button button-gold" disabled={!!active}>{active==="add"?"Saving…":"Open slot"}</button>
+        </form></article>
+        <article className="service-card booking-card"><p className="eyebrow">AT A GLANCE</p><h3>{pending.length} pending {pending.length===1?"request":"requests"}</h3>
+          <p className="section-subtitle">A customer’s request is not a confirmed booking until you approve it. Online payments are not enabled.</p>
+          <p>{slots.filter(row=>row.status==="available"&&row.slot_date>=studioDate()&&row.active_requests===0).length} upcoming open slots</p><a className="button button-outline" href={bookingPath}>View customer page <ArrowRight size={15}/></a>
+        </article>
+      </div>
+      <div className="section-heading"><h3>Requests</h3><div className="filter-row" role="group" aria-label="Filter booking requests">
+        <button type="button" className={"filter-chip "+(view==="pending"?"active":"")} aria-pressed={view==="pending"} onClick={()=>setView("pending")}>Pending</button>
+        <button type="button" className={"filter-chip "+(view==="all"?"active":"")} aria-pressed={view==="all"} onClick={()=>setView("all")}>All requests</button></div></div>
+      {shown.length===0?<p className="booking-empty">No {view==="pending"?"pending ":""}booking requests.</p>:shown.map(b=><article className="service-card booking-admin-row" key={b.id}>
+        <span className={"booking-status status-"+b.status}>{bookingStatus[b.status]?.[0]??b.status}</span><h3>{b.full_name}</h3><p>{label(b.service_slug)} · {slotDateLabel(b.slot_date,"en")} · {slotTimeLabel(b.starts_at,b.ends_at,"en")}</p>
+        <p>{b.email} · {b.phone}</p>{b.customer_note&&<p>{b.customer_note}</p>}
+        {["pending","confirmed"].includes(b.status)&&<><label className="enquiry-form">Customer-visible response<input disabled={!!active} value={notes[b.id]??""} onChange={e=>{const value=e.target.value;setNotes(previous=>({...previous,[b.id]:value}));}} maxLength={1000} placeholder="Optional note"/></label>
+        <div className="filter-row">{b.status==="pending"?<><button type="button" className="button button-gold" disabled={!!active} onClick={()=>void change(b.id,"confirmed")}>Approve booking</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"rejected")}>Decline</button></>:<><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"completed")}>Mark complete</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"cancelled")}>Cancel booking</button></>}</div></>}
+      </article>)}
+      <h3>Manage slots</h3>
+      {slots.length===0&&<p className="booking-empty">No slots have been created yet.</p>}
+      {slots.map(s=><article className="service-card booking-admin-row" key={s.id}><p>{label(s.service_slug)} · {slotDateLabel(s.slot_date,"en")} · {slotTimeLabel(s.starts_at,s.ends_at,"en")}</p>
+        <p className="section-subtitle">{s.status} · {s.active_requests} active {s.active_requests===1?"request":"requests"}</p>
+        <button type="button" className="button button-outline" disabled={!!active||(s.status==="available"&&s.active_requests>0)} onClick={()=>block(s.id,s.status==="available"?"blocked":"available")}>{s.status==="available"?"Block slot":"Open slot"}</button>
+      </article>)}
+    </>}
   </section>;
 }
 

@@ -68,3 +68,34 @@ test("public media route fails closed when R2 is not configured", async () => {
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: "media_storage_not_configured" });
 });
+
+test("an owner can save a draft with no cover, but publishing requires a safe cover", async () => {
+  let fields:unknown[]=[];
+  const DB={
+    prepare(sql:string){
+      return {
+        bind(...args:unknown[]){if(sql.startsWith("INSERT INTO projects"))fields=args;return this;},
+        async first<T>(){
+          if(sql.includes("FROM admin_sessions"))return {id:"fixture",role:"owner",email:"owner@example.test"} as T;
+          if(sql.includes("FROM categories"))return {slug:"wedding-photography"} as T;
+          if(sql.startsWith("INSERT INTO projects"))return {id:"project-draft"} as T;
+          return null;
+        },
+        async all<T>(){
+          return {success:true,results:(sql.includes("table_info(projects)")?[{name:"cover_image_url"},{name:"status"}]:[]) as T[]};
+        },
+        async run(){return {success:true,meta:{changes:1}};},
+      };
+    }
+  };
+  const save=(status:string,coverImageUrl:string)=>worker.fetch(new Request("https://example.test/api/admin/projects/save",{
+    method:"POST",headers:{"content-type":"application/json",cookie:"__Host-gf_admin=owner-test"},
+    body:JSON.stringify({slug:"sample-project",categorySlug:"wedding-photography",titleEn:"Example",titleHi:"नमूना",status,coverImageUrl}),
+  }),{DB});
+  const draft=await save("draft","");
+  assert.equal(draft.status,200);
+  assert.deepEqual((await draft.json()).status,"draft");
+  assert.ok(fields.includes("")&&fields.includes("draft"));
+  assert.equal((await save("published","")).status,400);
+  assert.equal((await save("draft","http://invalid.example/img.jpg")).status,400);
+});

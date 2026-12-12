@@ -382,3 +382,32 @@ img { display: block; max-width: 100%; }
   .gallery-results .section-heading { align-items: flex-start; }
   .public-shell .gallery-results .button { white-space: normal; }
 }
+
+/* Golden Films booking and owner desks. */
+.booking-intro { max-width: 68ch; line-height: 1.75; color: var(--muted); }
+.booking-layout { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); gap:clamp(14px,3vw,30px); align-items:start; margin-block: clamp(22px,5vw,48px); }
+.booking-card,.asset-upload-card { padding:clamp(18px,3vw,32px); border-radius:16px; border:1px solid var(--line); background:linear-gradient(145deg,#1a1713,#111417 52%); min-width:0; }
+.booking-card h2 { margin: 5px 0 18px; font-family:var(--serif); font-size:clamp(25px,3vw,38px); font-weight:500; }
+.booking-card .enquiry-form { margin-top:18px; }
+.booking-filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.booking-filters label { display:grid; gap:7px; font-size:13px; min-width:0; }
+.booking-filters input,.booking-filters select { background:#0f1113; border:1px solid #59534a; color:var(--text); min-height:44px; min-width:0; width:100%; padding:8px; border-radius:7px; color-scheme:dark; }
+.booking-slot-list { padding:0; border:0; margin:18px 0 0; }
+.booking-slot-list legend { color:var(--gold-bright); padding:0; font-size:13px; margin-bottom:8px; }
+.booking-slot { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--line-soft); border-radius:9px; margin:0 0 8px; cursor:pointer; background:#14171a; min-height:48px; }
+.booking-slot:has(input:checked) { border-color:var(--gold-bright); background:#292118; }
+.booking-slot input,.asset-consent input { accent-color:var(--gold-bright); }
+.booking-slot small { display:block; color:var(--muted); padding-top:4px; }
+.booking-empty { border:1px dashed var(--line); border-radius:8px; padding:14px; }
+.booking-account-heading,.admin-workspace-nav { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.booking-status { display:inline-flex; border-radius:999px; padding:5px 10px; border:1px solid var(--line); color:var(--gold-bright); }
+.booking-status.status-confirmed,.booking-status.status-completed { color:#b4e4bd; border-color:#52785a; }
+.booking-status.status-rejected,.booking-status.status-cancelled { color:#f5c0b7; border-color:#845752; }
+.admin-workspace-nav { background:#191817; border:1px solid var(--line); border-radius:14px; padding:8px; margin:22px 0; }
+.admin-workspace-nav a { display:inline-flex; align-items:center; min-height:44px; padding:0 12px; border-radius:8px; background:#23201c; color:var(--gold-bright); }
+#admin-bookings,#admin-enquiries,#asset-upload,#admin-system { scroll-margin-top:108px; }
+.asset-upload-card { margin-top:28px; }
+.asset-consent { display:flex; gap:10px; align-items:flex-start; margin:18px 0; }
+@media(max-width:750px) { .booking-layout { grid-template-columns:1fr; } }
+@media(max-width:390px) { .booking-filters { grid-template-columns:1fr; } }
+.booking-admin-row { margin:12px 0; padding:18px; border-radius:12px; }

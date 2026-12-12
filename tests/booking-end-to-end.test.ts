@@ -42,6 +42,8 @@ await request('/api/bookings',409,{cookie:user,body:{slotId:slot,note:'Duplicate
 await setStatus('blocked',409);
 const status=(await request('/api/admin/bookings/status',200,{cookie:auth,body:{id:booking.id,status:'confirmed',adminNote:'Synthetic confirmation'}})).data.status;
 assert.equal(status,'confirmed');
+await request('/api/admin/bookings/status',409,{cookie:auth,body:{id:booking.id,status:'rejected'}});
+await request('/api/admin/bookings/status',409,{cookie:auth,body:{id:booking.id,status:'confirmed'}});
 assert.equal((await request('/api/customer/bookings',200,{cookie:user})).data.bookings.find(b=>b.id===booking.id)?.status,'confirmed');
 assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
 db.close();
