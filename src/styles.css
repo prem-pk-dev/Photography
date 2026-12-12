@@ -462,3 +462,17 @@ img { display: block; max-width: 100%; }
   .public-home .hero-buttons .button { padding-inline: 10px; gap: 6px; }
   .studio-callout .button { max-width: 100%; white-space: normal; }
 }
+
+/* Short films: local poster frames, on-demand video, and an inline player on phones. */
+.reels-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(18px, 3vw, 32px); }
+.reels-feature { grid-template-columns: minmax(0, 1fr); max-width: 950px; }
+.reel-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: linear-gradient(135deg, #1e1812, #111315 55%); }
+.reel-screen { aspect-ratio: 16 / 9; background: #090a0b; }
+.reel-screen video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.reel-caption { display: flex; align-items: flex-end; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; padding: clamp(13px, 2.2vw, 23px); }
+.reel-caption h3 { margin: 7px 0 0; font: 500 clamp(18px, 2.3vw, 30px)/1.22 var(--serif); color: var(--text); }
+.reel-badge { color: var(--gold-bright); font-size: 11px; letter-spacing: .09em; }
+.reel-direct { min-height: 44px; white-space: nowrap; }
+.reel-error { margin: 0; padding: 0 16px 16px; color: #f4d6a9; font-size: 14px; }
+.reel-all { margin-top: 16px; min-height: 44px; }
+@media (max-width: 640px) { .reels-grid { grid-template-columns: minmax(0, 1fr); } }

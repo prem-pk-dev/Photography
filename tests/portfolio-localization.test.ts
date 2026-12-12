@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { reels } from "../src/reels.ts";
 
 const pages = readFileSync("src/Pages.tsx", "utf8");
 const portfolio = pages.slice(pages.indexOf("function PortfolioPageContent"), pages.indexOf("export default function Pages"));
@@ -57,19 +58,29 @@ test("about fallback is a factual bilingual Golden Films studio biography", () =
   assert.match(about, /not verified client work/);
 });
 
-test("showreel plays one registered rights-verified MEDIA-ASSETS video with clear AI disclosure", () => {
+test("showreel uses the four owner-selected CDN files and real WebP poster frames", () => {
+  const base = "https://media-assets-4sb.pages.dev/videos/photography/photography-";
+  assert.deepEqual(reels.map(reel => reel.url), [
+    base + "cinematic-showcase.mp4", base + "visual-story.mp4",
+    base + "gemini-motion-01.mp4", base + "gemini-motion-02.mp4"
+  ]);
+  assert.equal(new Set(reels.map(reel => reel.poster)).size, 4);
+  assert.equal(reels.filter(reel => reel.ai).length, 3);
+  for (const reel of reels) {
+    const poster = readFileSync("public" + reel.poster);
+    assert.equal(poster.subarray(8, 12).toString(), "WEBP");
+    assert.ok(poster.length < 50_000);
+    assert.ok(reel.title.en && reel.title.hi);
+  }
+});
+
+test("homepage and showreel share the player; visitors load videos on demand", () => {
   const showreel = pages.slice(pages.indexOf("function ShowreelContentPage"), pages.indexOf("function ContactContentPage"));
-  const videoUrl = "https://media-assets-4sb.pages.dev/videos/photography/photography-cinematic-showcase.mp4";
-  assert.ok(showreel.includes(videoUrl), "missing selected registered video");
-  assert.equal((showreel.match(/\.mp4/g) || []).length, 1, "showreel should contain exactly one MP4");
-  assert.match(showreel, /One cinematic video clip/);
-  assert.match(showreel, /This is one registered AI-generated sample video from MEDIA-ASSETS/);
-  assert.match(showreel, /This video loads from the MEDIA-ASSETS public CDN/);
-  assert.doesNotMatch(showreel, /These are registered AI-generated sample videos|Videos load from the MEDIA-ASSETS public CDN/);
-  assert.match(showreel, /controls preload="metadata" playsInline/);
-  assert.match(showreel, /AI-generated Google Gemini demo/);
-  assert.match(showreel, /AI-generated नमूना वीडियो/);
-  assert.match(showreel, /वास्तविक क्लाइंट प्रोजेक्ट या शूट किया गया असाइनमेंट नहीं/);
-  assert.doesNotMatch(showreel, /autoplay|photography-visual-story\.mp4|photography-gemini-motion-0[12]\.mp4/);
-  assert.doesNotMatch(showreel, /videos\.pexels\.com/);
+  const app = readFileSync("src/App.tsx", "utf8");
+  const player = readFileSync("src/Showreel.tsx", "utf8");
+  assert.match(showreel, /<Showreel language={language}/);
+  assert.match(app, /<Showreel language={language} featureOnly/);
+  assert.match(player, /controls preload="none" playsInline/);
+  assert.match(player, /AI-generated sample/);
+  assert.doesNotMatch(player, /autoplay/i);
 });
