@@ -8,6 +8,7 @@ import { categories, heroImage, projects, type Language, type PortfolioGroup } f
 import { applySeoMetadata } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath } from "./bookingUi";
+import { Showreel } from "./Showreel";
 
 const copy = {
   en: {
@@ -35,8 +36,8 @@ const copy = {
     aboutText: "Golden Films brings photography, filmmaking and editing together. From the first brief to the final frame, the focus is on the people, details and atmosphere that make the story yours.",
     aboutPlaceholder: "Personal bio to be added",
     showreelEyebrow: "A MOVING PICTURE",
-    showreelTitle: "Showreel preview",
-    showreelText: "These AI-generated videos are visual samples created with Google Gemini, not client commissions or recorded photography assignments.",
+    showreelTitle: "Golden Films showreel",
+    showreelText: "Four short films give you a feel for the studio’s visual style. These are samples, not client commissions.",
     showreelDemo: "AI-GENERATED DEMO",
     previewOnly: "Preview only",
     contactEyebrow: "LET'S MAKE SOMETHING MEANINGFUL",
@@ -92,8 +93,8 @@ const copy = {
     aboutText: "गोल्डन फिल्म्स फोटोग्राफी, फिल्ममेकिंग और एडिटिंग को साथ लाता है। पहली बातचीत से आखिरी फ्रेम तक हम उन चेहरों, बारीकियों और माहौल पर ध्यान देते हैं जो कहानी को आपका बनाते हैं।",
     aboutPlaceholder: "व्यक्तिगत परिचय बाद में जोड़ा जाएगा",
     showreelEyebrow: "चलती तस्वीरों की कहानी",
-    showreelTitle: "शो-रील प्रीव्यू",
-    showreelText: "ये Google Gemini से बनाए गए AI वीडियो नमूने हैं, वास्तविक क्लाइंट प्रोजेक्ट या शूट किए गए असाइनमेंट नहीं।",
+    showreelTitle: "गोल्डन फिल्म्स शो-रील",
+    showreelText: "चार छोटी फिल्मों में स्टूडियो की दृश्य शैली देखें। ये नमूने हैं, क्लाइंट का काम नहीं।",
     showreelDemo: "AI से बना डेमो",
     previewOnly: "केवल प्रीव्यू",
     contactEyebrow: "आइए कुछ खास बनाएँ",
@@ -139,10 +140,6 @@ const services = [
   { id: "video-editing", icon: Clapperboard, title: { en: "Video editing", hi: "वीडियो एडिटिंग" }, detail: { en: "Cinematic cuts, color grading, reels and short-form edits.", hi: "सिनेमैटिक कट्स, कलर ग्रेडिंग, रील्स और शॉर्ट एडिट्स।" } }
 ];
 const filterKeys = ["all", "photography", "videography", "editing"] as const;
-const showreelVideos = [
-  { id: "cinematic-showcase", title: { en: "Cinematic Photography Showcase", hi: "सिनेमैटिक फोटोग्राफी शोकेस" }, url: "https://media-assets-4sb.pages.dev/videos/photography/photography-cinematic-showcase.mp4" }
-];
-
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
@@ -343,21 +340,10 @@ export default function App() {
           <div className="section-heading">
             <div><p className="eyebrow">{t.showreelEyebrow}</p><h2>{t.showreelTitle}</h2><p className="section-subtitle">{t.showreelText}</p></div>
           </div>
-          <div className="showreel-grid">
-            {showreelVideos.map((video) => (
-              <article className="showreel-card" key={video.id}>
-                <div className="showreel-image">
-                  <video controls preload="none" playsInline poster={heroImage} aria-label={video.title[language]}>
-                    <source src={video.url} type="video/mp4" />
-                    {language === "en" ? "Your browser does not support HTML video." : "आपका ब्राउज़र HTML वीडियो सपोर्ट नहीं करता।"}
-                  </video>
-                  <span className="demo-tag">{t.showreelDemo}</span>
-                </div>
-                <h3>{video.title[language]}</h3>
-                <p>{language === "en" ? "AI-generated visual sample · Google Gemini" : "AI से बना विजुअल नमूना · Google Gemini"}</p>
-              </article>
-            ))}
-          </div>
+          <Showreel language={language} featureOnly />
+          <a className="button button-outline reel-all" href={localizedPath("/showreel/", language)}>
+            <Play size={16} aria-hidden="true" />{language === "hi" ? "चारों रील देखें" : "Watch all four reels"}<ArrowRight size={15} aria-hidden="true" />
+          </a>
         </section>
 
         <aside className="studio-callout section-wrap" aria-labelledby="studio-callout-title">
