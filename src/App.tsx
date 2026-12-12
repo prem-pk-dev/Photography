@@ -13,9 +13,9 @@ import { Showreel } from "./Showreel";
 const copy = {
   en: {
     nav: ["Home", "Portfolio", "Services", "About", "Showreel", "Contact", "Book a slot"],
-    eyebrow: "PHOTOGRAPHY · FILMMAKING · EDITING",
-    heroTitle: "Moments into timeless stories.",
-    heroText: "Photography, cinematic films and thoughtful editing for the moments and brands that matter.",
+    eyebrow: "INDEPENDENT PHOTO & FILM STUDIO",
+    heroTitle: "For the moments you want to keep.",
+    heroText: "Wedding stories, portraits and films, captured with care and finished frame by frame.",
     viewPortfolio: "Explore portfolio",
     contactSunil: "Contact the studio",
     demo: "DEMO PORTFOLIO",
@@ -71,7 +71,7 @@ const copy = {
   hi: {
     nav: ["होम", "पोर्टफोलियो", "सेवाएँ", "परिचय", "शो-रील", "संपर्क", "स्लॉट बुक करें"],
     eyebrow: "फोटोग्राफी · फिल्ममेकिंग · एडिटिंग",
-    heroTitle: "पलों को यादगार कहानियों में बदलें।",
+    heroTitle: "उन पलों के लिए जिन्हें आप सँजोना चाहते हैं।",
     heroText: "खास पलों और ब्रांड्स के लिए फोटोग्राफी, सिनेमैटिक फिल्में और बेहतरीन एडिटिंग।",
     viewPortfolio: "पोर्टफोलियो देखें",
     contactSunil: "स्टूडियो से संपर्क करें",
@@ -242,41 +242,7 @@ export default function App() {
             <div className="hero-image-shade" />
             <figcaption className="hero-image-note"><span>{language === "en" ? "SAMPLE IMAGE" : "नमूना तस्वीर"}</span><small>{language === "en" ? "The last light" : "ढलती रोशनी"}</small></figcaption>
           </figure>
-        </section>
-
-        <section className="service-strip section-wrap" aria-label="Creative services">
-          {services.map(({ id, icon: Icon, title, detail }) => (
-            <button className="service-strip-item" key={id} type="button" onClick={() => jumpToCategories(id === "photo-editing" ? "editing" : id === "video-editing" ? "editing" : id as PortfolioGroup)}>
-              <span className="service-icon"><Icon size={22} strokeWidth={1.6} /></span>
-              <span><strong>{title[language]}</strong><small>{detail[language]}</small></span>
-              <ArrowRight className="strip-arrow" size={15} />
-            </button>
-          ))}
-        </section>
-
-        <section className="section-block section-wrap" id="categories">
-          <div className="section-heading">
-            <div><p className="eyebrow">{t.categoriesEyebrow}</p><h2>{t.categoriesTitle}</h2><p className="section-subtitle">{t.categoriesText}</p></div>
-            <a href="#featured" className="text-link">{language === "en" ? "View featured work" : "फीचर्ड काम देखें"} <ArrowRight size={16} /></a>
-          </div>
-          <div className="filter-row" role="group" aria-label="Filter portfolio categories">
-            {filterKeys.map((key, index) => <button key={key} type="button" className={activeFilter === key ? "filter-chip active" : "filter-chip"} aria-pressed={activeFilter === key} onClick={() => setActiveFilter(groupForFilter[index])}>{t.filters[index]}</button>)}
-          </div>
-          <div className="category-grid">
-            {filteredCategories.map((category, index) => (
-              <article className="category-card" key={category.id} style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
-                <a href={portfolioCategoryPath(category.id, language)} className="category-image" aria-label={category.title[language]}>
-                  <img src={category.image} alt={category.imageAlt[language]} loading="lazy" />
-                  <span className="image-vignette" />
-                  <span className="demo-tag">{t.demo}</span>
-                  <span className="category-number">{String(categories.findIndex((item) => item.id === category.id) + 1).padStart(2, "0")}</span>
-                  <span className="category-open"><ArrowDownRight size={17} /></span>
-                </a>
-                <div className="category-card-copy"><h3>{category.title[language]}</h3><p>{category.group === "photography" ? (language === "en" ? "Photography" : "फोटोग्राफी") : category.group === "videography" ? (language === "en" ? "Films & motion" : "फिल्में और वीडियो") : (language === "en" ? "Creative editing" : "क्रिएटिव एडिटिंग")}</p></div>
-              </article>
-            ))}
-          </div>
-          <div className="categories-footnote"><ImageIcon size={15} /> {language === "en" ? "Category cover images are samples. Published projects are shown separately." : "कैटेगरी की कवर तस्वीरें नमूने हैं। प्रकाशित प्रोजेक्ट अलग दिखाए गए हैं।"}</div>
+          <span className="edition-mark" aria-hidden="true">01 / GOLDEN FILMS</span>
         </section>
 
         <section className="featured-section section-wrap" id="featured">
@@ -296,7 +262,7 @@ export default function App() {
                 </a>
                 <div className="project-card-copy"><p>{category?.title[language] || project.category_slug.replaceAll("-", " ")}</p><h3>{title}</h3></div>
               </article>;
-            }) : projects.filter((project) => project.featured).map((project, index) => (
+            }) : projects.filter((project) => project.featured).slice(0, 3).map((project, index) => (
               <article className={`project-card project-card-${index + 1}`} key={project.id}>
                 <div className="project-image">
                   <img src={project.image} alt={project.imageAlt[language]} loading="lazy" />
@@ -308,6 +274,31 @@ export default function App() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section className="section-block section-wrap" id="categories">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t.categoriesEyebrow}</p><h2>{t.categoriesTitle}</h2><p className="section-subtitle">{t.categoriesText}</p></div>
+            <a href={localizedPath("/portfolio/", language)} className="text-link">{language === "en" ? "Browse the full portfolio" : "पूरा पोर्टफोलियो देखें"} <ArrowRight size={16} /></a>
+          </div>
+          <div className="filter-row" role="group" aria-label="Filter portfolio categories">
+            {filterKeys.map((key, index) => <button key={key} type="button" className={activeFilter === key ? "filter-chip active" : "filter-chip"} aria-pressed={activeFilter === key} onClick={() => setActiveFilter(groupForFilter[index])}>{t.filters[index]}</button>)}
+          </div>
+          <div className="category-grid">
+            {filteredCategories.slice(0, 4).map((category, index) => (
+              <article className="category-card" key={category.id} style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
+                <a href={portfolioCategoryPath(category.id, language)} className="category-image" aria-label={category.title[language]}>
+                  <img src={category.image} alt={category.imageAlt[language]} loading="lazy" />
+                  <span className="image-vignette" />
+                  <span className="demo-tag">{t.demo}</span>
+                  <span className="category-number">{String(categories.findIndex((item) => item.id === category.id) + 1).padStart(2, "0")}</span>
+                  <span className="category-open"><ArrowDownRight size={17} /></span>
+                </a>
+                <div className="category-card-copy"><h3>{category.title[language]}</h3><p>{category.group === "photography" ? (language === "en" ? "Photography" : "फोटोग्राफी") : category.group === "videography" ? (language === "en" ? "Films & motion" : "फिल्में और वीडियो") : (language === "en" ? "Creative editing" : "क्रिएटिव एडिटिंग")}</p></div>
+              </article>
+            ))}
+          </div>
+          <div className="categories-footnote"><ImageIcon size={15} /> {language === "en" ? "Category cover images are samples. Published projects are shown separately." : "कैटेगरी की कवर तस्वीरें नमूने हैं। प्रकाशित प्रोजेक्ट अलग दिखाए गए हैं।"}</div>
         </section>
 
         <section className="services-section section-wrap" id="services">

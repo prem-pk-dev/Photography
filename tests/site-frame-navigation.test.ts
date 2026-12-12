@@ -17,9 +17,9 @@ test("secondary page navigation closes after a route is selected", () => {
 });
 
 
-test("public navigation uses a localized availability CTA instead of misleading booking", () => {
-  assert.match(siteFrame, /localizedPath\(availabilityPath, language\)/);
-  assert.match(siteFrame, /"उपलब्धता पूछें" : "Check availability"/);
+test("public navigation routes to real booking, with an enquiry fallback", () => {
+  assert.match(siteFrame, /bookingPath : availabilityPath/);
+  assert.match(siteFrame, /"Check dates"/);
 });
 
 

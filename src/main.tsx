@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import Pages from "./Pages";
 import "./styles.css";
+import "./edition.css";
 
 const path = window.location.pathname.replace(/\/$/, "") || "/";
 const app = path === "/" ? <App /> : <Pages />;
