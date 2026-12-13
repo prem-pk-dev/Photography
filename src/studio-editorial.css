@@ -312,7 +312,7 @@
     .route-services .service-offer:hover .service-offer-icon {transform:perspective(420px) translateZ(42px);}
   }
   @supports (view-timeline-name:--studio-card-light) and (animation-range:entry 5% cover 47%) {
-    .public-shell :is(.service-offer-art,.project-image,.category-image) {view-timeline-name:--studio-card-light;}
+    .public-shell :is(.service-offer,.project-image,.category-image) {view-timeline-name:--studio-card-light;}
     /* Keep the earlier gallery outline on the same viewport timeline. */
     .public-shell :is(.project-image,.category-image):not(:hover,:focus-visible)::after {animation-timeline:--studio-card-light;}
     .public-shell :is(.service-offer,.project-card,.category-card):not(:hover,:focus-within,:active,:has(details[open])) :is(.service-offer-art,.project-image,.category-image)::before {
