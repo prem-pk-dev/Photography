@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { bookingStudioLogo } from "../src/assetSlots.ts";
 import { getSeoMetadata, SHARE_IMAGE } from "../src/seo.ts";
 
 export const STATIC_SEO_ROUTES = [
@@ -48,7 +49,7 @@ export function renderSeoHtml(template, pathname, language = "en") {
       <div class="site-shell public-shell route-book">
         <header class="site-header studio-header"><a class="brand" href="/"><span class="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a></header>
         <main class="section-wrap inner-page">
-          <div class="edition-page-title"><p class="eyebrow"><span></span>THE GOLDEN FILMS BOOKING DESK</p><h1>Request a photography slot</h1></div>
+          <div class="edition-page-title"><p class="eyebrow"><span></span>THE GOLDEN FILMS BOOKING DESK</p><h1>Request a photography slot</h1><span class="studio-masthead-mark booking-studio-logo" aria-hidden="true"><img src="${bookingStudioLogo}" width="320" height="289" alt="" /></span></div>
           <p class="booking-intro">Choose a time and send a request. Golden Films confirms it manually. No online payment.</p>
           <div class="booking-progress" role="status"><span aria-hidden="true"></span>Opening the booking desk…</div>
           <noscript><p>To use online booking, enable JavaScript. You can also <a href="/contact/">contact Golden Films</a> about a date.</p></noscript>
