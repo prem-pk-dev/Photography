@@ -1,0 +1,5 @@
+# Reuse uploaded assets
+
+In Admin, select **Choose existing photo** (or video), then choose the file by thumbnail or name. Save the draft/attachment normally and explicitly publish it when ready. Picking a file only fills its link; it never uploads or publishes. The same asset can be used in Home and other page covers, site asset slots, reels, project covers, or project collections. The crop is controlled by each placement, not by changing the original. Use direct link for approved assets outside the upload folders.
+
+`GET /api/admin/media-library` is a no-store, session-protected listing. It reads the existing media repository's `main` commit and Git tree, returns `{items:[{path,type,url,size}]}` for JPG/PNG/WebP/GIF/MP4/WebM files under the studio upload folders, and uses commit-pinned raw URLs. No database migration, new storage, or GitHub write is needed. Unauthenticated requests return 401; an unavailable repository, missing storage configuration, or an incomplete upstream result returns 503. The picker offers retry or manual URL on error.
