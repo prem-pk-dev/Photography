@@ -29,9 +29,9 @@
 .public-home .hero-image-note small { font-size: 22px; }
 .edition-mark { position: absolute; z-index: 2; top: 28px; left: clamp(24px,6vw,96px); color: #ffefd8; font-size: 11px; letter-spacing: .18em; }
 .public-home #featured { padding: clamp(44px,7vw,96px) 0; }
-.public-home .featured-grid:has(.project-card:nth-child(3)):not(:has(.project-card:nth-child(4))) { grid-template-columns: 1.4fr 1fr 1fr; gap: clamp(10px, 2vw, 24px); }
+.public-home #featured .featured-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(10px, 2vw, 24px); }
+.public-home #featured .project-card { grid-column: auto; }
 .public-home #featured .project-card .project-image { aspect-ratio: 4/5; border-radius: 2px; }
-.public-home #featured .project-card:first-child .project-image { aspect-ratio: 5/5; }
 .public-home #featured .project-card-copy { display: block; }
 .public-home #featured .project-card-copy h3 { font-size: clamp(18px,2vw,28px); margin: 6px 0; }
 .public-home #categories { border-top-color: #ebc39742; }
@@ -105,13 +105,13 @@
   .public-home .hero-image-shade { background: linear-gradient(0deg,#160e12f4 10%,#160e12ab 41%,#160e122a 79%,#160e1263); }
   .public-home .hero-image-note { inset: auto 22px 20px auto; }
   .public-home .hero-image-note small { display: none; }
-  .public-home #featured .featured-grid:has(.project-card:nth-child(3)):not(:has(.project-card:nth-child(4))) { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .public-home #featured .project-card:first-child { grid-column: 1/-1; }
-  .public-home #featured .project-card:first-child .project-image { aspect-ratio: 3/2; }
+  .public-home #featured .featured-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .about-editorial,.contact-editorial { grid-template-columns: 1fr; }
   .route-contact .contact-editorial .enquiry-panel { padding: clamp(16px,4vw,24px); }
 }
 @media(max-width: 535px) {
+  .public-home #featured .featured-grid { grid-template-columns: minmax(0,1fr); }
+  .public-home #featured .project-card .project-image { aspect-ratio: 4/3; }
   .public-home .hero h1 { font-size: clamp(56px,14.5vw,76px); }
   .public-home .services-grid,.route-contact .enquiry-panel .enquiry-form { grid-template-columns: 1fr; }
   .route-contact .enquiry-form :is(label:nth-child(n+5),button,.form-notice) { grid-column: auto; }
