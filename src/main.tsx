@@ -7,6 +7,7 @@ import "./styles.css";
 import "./edition.css";
 import "./public-studio.css";
 import "./admin-studio.css";
+import "./studio-theme.css";
 
 const path = window.location.pathname.replace(/\/$/, "") || "/";
 const app = path === "/" ? <App /> : <Pages />;
