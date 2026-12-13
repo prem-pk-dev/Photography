@@ -1,3 +1,4 @@
+import {PhotoTrigger} from "./PhotoViewer";
 import { MediaLibraryPicker, invalidateMediaLibrary } from "./MediaLibraryPicker";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
@@ -651,8 +652,8 @@ function usePublishedPageContent(page: EditablePage) {
 
 function PublishedPageCover({ content, language }: { content: Record<string,string>; language: "en" | "hi" }) {
   const src = studioPreviewUrl(content.pageCoverUrl || "", "hero");
-  return src ? <figure className="published-page-cover"><img src={src}
-    alt={content[language === "hi" ? "pageCoverAltHi" : "pageCoverAltEn"] || ""} fetchPriority="high" /></figure> : null;
+  return src ? <figure className="published-page-cover photo-frame" data-photo-frame><img src={src}
+    alt={content[language === "hi" ? "pageCoverAltHi" : "pageCoverAltEn"] || ""} fetchPriority="high" /><PhotoTrigger language={language}/></figure> : null;
 }
 
 function AboutContentPage() {
@@ -667,7 +668,7 @@ function AboutContentPage() {
   return <SiteFrame eyebrow="THE CREATIVE BEHIND THE LENS" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "गोल्डन फिल्म्स के बारे में" : "About Golden Films")}>
     <div className="about-editorial">{studioPreviewUrl(content.pageCoverUrl || "", "hero") ?
       <PublishedPageCover content={content} language={language} /> :
-      <img {...assetPhoto(visualAssets,"about-portrait",categories[7].image,categories[7].imageAlt[language],language)} loading="eager" />}<div>
+      <figure className="photo-frame about-photo-frame" data-photo-frame><img {...assetPhoto(visualAssets,"about-portrait",categories[7].image,categories[7].imageAlt[language],language)} loading="eager" /><PhotoTrigger language={language}/></figure>}<div>
     <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "Golden Films एक विज़ुअल स्टोरीटेलिंग स्टूडियो है जो फोटोग्राफी, सिनेमैटिक वीडियोग्राफी, फोटो रीटचिंग और वीडियो एडिटिंग को एक साथ लाता है। इसका उद्देश्य लोगों, समारोहों और ब्रांड्स की कहानियों को साफ़, भावनात्मक और यादगार विज़ुअल्स में बदलना है।" : "Golden Films is a visual storytelling studio bringing photography, cinematic videography, photo retouching and video editing together. Its focus is to shape stories about people, celebrations and brands into clear, thoughtful and memorable visuals.")}</p>
       {!visualAssets["about-portrait"]?.url && !studioPreviewUrl(content.pageCoverUrl || "", "hero") && <p className="editorial-note">{language === "hi" ? "नमूना चित्र" : "Sample image"}</p>}
       <a className="text-link" href={localizedPath("/portfolio", language)}>{language === "hi" ? "पोर्टफोलियो देखें" : "Browse portfolio"} <ArrowRight size={15}/></a>
@@ -2004,7 +2005,7 @@ function PortfolioPageContent() {
       {["all", "photography", "videography", "editing"].map(key => <button type="button" key={key} className={group === key ? "filter-chip active" : "filter-chip"} aria-pressed={group === key} onClick={() => setGroup(key)}>{key === "all" ? (language === "hi" ? "सभी" : "All categories") : groupLabels[key]}</button>)}
     </div>
     <div className="category-grid edition-gallery">{categories.filter(item => group === "all" || item.group === group).map(item => <article className="category-card" key={item.id}>
-      <a className="category-image gallery-link" href={portfolioCategoryPath(item.id, language)} aria-label={item.title[language]} aria-current={selected?.id === item.id ? "location" : undefined}><img {...assetPhoto(visualAssets,"category-"+item.id,item.image,item.imageAlt[language],language)} loading="lazy" />{!visualAssets["category-"+item.id]?.url && <span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span>}<span className="category-open" aria-hidden="true"><ArrowRight size={17}/></span></a>
+      <div className="photo-frame" data-photo-frame><a className="category-image gallery-link" href={portfolioCategoryPath(item.id, language)} aria-label={item.title[language]} aria-current={selected?.id === item.id ? "location" : undefined}><img {...assetPhoto(visualAssets,"category-"+item.id,item.image,item.imageAlt[language],language)} loading="lazy" />{!visualAssets["category-"+item.id]?.url && <span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span>}<span className="category-open" aria-hidden="true"><ArrowRight size={17}/></span></a><PhotoTrigger language={language} linked/></div>
       <div className="category-card-copy"><h3>{item.title[language]}</h3><p>{groupLabels[item.group]}</p></div>
     </article>)}</div>
     <section id="portfolio-projects" className="page-section gallery-results" aria-labelledby="gallery-heading">
@@ -2021,10 +2022,10 @@ function PortfolioPageContent() {
         const title = (language === "hi" ? project.title_hi : project.title_en) || project.title_en || project.slug;
         const description = language === "hi" ? project.description_hi : project.description_en;
         return <article className="project-card" key={project.id}>
-          <div className="project-image"><img src={project.cover_image_url} alt={title} loading="lazy" /></div>
+          <div className="project-image" data-photo-frame><img src={project.cover_image_url} alt={title} loading="lazy" /><PhotoTrigger language={language}/></div>
           <div className="project-card-copy"><h3>{title}</h3><p>{categoryTitle(project.category_slug)}{project.location ? " · " + project.location : ""}</p>{description && <p className="section-subtitle">{description}</p>}
             {liveMedia.filter(item => item.project_id === project.id).map(item => item.media_type === "image"
-              ? <a key={item.id} className="category-image" href={item.preview_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 10 }}><img src={item.preview_url} alt={(language === "hi" ? item.alt_hi : item.alt_en) || item.alt_en || title} loading="lazy" /></a>
+              ? <div key={item.id} className="category-image" data-photo-frame style={{ marginTop: 10 }}><img src={item.preview_url} alt={(language === "hi" ? item.alt_hi : item.alt_en) || item.alt_en || title} loading="lazy" /><PhotoTrigger language={language}/></div>
               : <p key={item.id} style={{ marginTop: 10 }}><a className="text-link" href={item.preview_url} target="_blank" rel="noopener noreferrer">{language === "hi" ? "वीडियो देखें" : "Watch video"} <ArrowRight size={15}/></a></p>)}
           </div>
         </article>;
@@ -2033,7 +2034,7 @@ function PortfolioPageContent() {
         <h3>{language === "hi" ? "नमूना गैलरी" : "Sample gallery"}</h3>
         <p className="section-subtitle">{language === "hi" ? "ये डेमो तस्वीरें हैं, सत्यापित क्लाइंट प्रोजेक्ट नहीं।" : "These are demo visuals, not verified client projects."}</p>
         <div className="featured-grid">{sampleProjects.map(p => <article className="project-card" key={p.id}>
-          <div className="project-image"><img {...assetPhoto(visualAssets,"sample-"+p.id,p.image,p.imageAlt[language],language)} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span></div>
+          <div className="project-image" data-photo-frame><img {...assetPhoto(visualAssets,"sample-"+p.id,p.image,p.imageAlt[language],language)} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span><PhotoTrigger language={language}/></div>
           <div className="project-card-copy"><h4>{p.title[language]}</h4><p>{p.category[language]}</p></div>
         </article>)}</div>
       </section>}
