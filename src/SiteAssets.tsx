@@ -1,5 +1,5 @@
 import {createContext, useContext, useEffect, useState, type ReactNode} from "react";
-import {assetSlots, type AssetMap} from "./assetSlots";
+import {assetSlots, defaultBrandLogo, type AssetMap} from "./assetSlots";
 
 const SiteAssetsContext=createContext<AssetMap>({});
 export const useSiteAssets = () => useContext(SiteAssetsContext);
@@ -44,7 +44,9 @@ export function SiteAssetsProvider({children}:{children:ReactNode}) {
 }
 
 export function SiteLogo({fallback}:{fallback:ReactNode}) {
-  const logo=useSiteAssets()["brand-logo"]?.url;
-  const [failed,setFailed]=useState("");
-  return logo && logo!==failed ? <img className="site-logo-image" src={logo} alt="" width={32} height={32} onError={()=>setFailed(logo)}/> : <>{fallback}</>;
+  const customLogo=useSiteAssets()["brand-logo"]?.url;
+  const [failed,setFailed]=useState<Set<string>>(() => new Set());
+  const logo=customLogo && !failed.has(customLogo) ? customLogo : defaultBrandLogo;
+  return !failed.has(logo) ? <img className="site-logo-image" src={logo} alt="" width={38} height={32}
+    onError={() => setFailed(current => new Set(current).add(logo))}/> : <>{fallback}</>;
 }
