@@ -56,6 +56,8 @@
 .route-portfolio .gallery-results .project-image {border-radius:8px;}
 .public-shell .category-image {border-color:#95693665;}
 .public-shell .category-card-copy :is(h3,p) {overflow-wrap:anywhere;}
+/* Keep the hero visually separate from the sticky header without moving its side edges. */
+.public-home > main {padding-block-start:clamp(16px,4vw,32px);}
 .public-home .hero.section-wrap {
   isolation:isolate;border-radius:var(--layout-radius);overflow:hidden;
   box-shadow:0 16px 48px #38241e22;
