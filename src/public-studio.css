@@ -1,8 +1,5 @@
 /* The same paper, ink and bronze across every public page. Media stays cinematic. */
 .public-shell {
-  --studio-paper:#f5efe5; --studio-surface:#fffaf3; --studio-ink:#2a1b22;
-  --studio-muted:#65535a; --studio-rule:#6b3c4938; --studio-wine:#64283b;
-  --studio-wine-dark:#482033; --studio-bronze:#a36e44; --studio-deep:#261920;
   --paper:var(--studio-paper); --ink:var(--studio-ink); --wine:var(--studio-wine);
   --wine-dark:var(--studio-wine-dark); --line:var(--studio-rule); --line-soft:var(--studio-rule);
   --muted:var(--studio-muted); --text:var(--studio-ink);
@@ -33,15 +30,10 @@
 .public-shell .inner-page > .section-subtitle {max-width:68ch;margin:0;}
 .public-shell :is(main .eyebrow,main .text-link) {color:var(--studio-wine);}
 .public-shell main .eyebrow span {background:var(--studio-bronze);}
-.public-shell main .button-outline {color:var(--studio-wine-dark);border-color:#946d77;background:transparent;}
-.public-shell main .button-gold {background:var(--studio-wine);color:#fff8ef;border-color:var(--studio-wine);}
-.public-shell main .button-gold:hover {background:var(--studio-wine-dark);}
 .public-shell main :focus-visible {outline-color:var(--studio-wine);}
 .public-shell main .section-subtitle {color:var(--studio-muted);}
 .public-home .hero.section-wrap {background:var(--studio-deep);min-height:clamp(540px,78svh,860px);}
 .public-home .hero .eyebrow {color:#ffdbac;}
-.public-home .hero .button-gold {background:#f1c98f;color:#28181f;border-color:#f1c98f;}
-.public-home .hero .button-outline {background:#25161b4f;color:#fff4e8;border-color:#e0c5a1;}
 .public-home .hero a:focus-visible {outline-color:#ffda9b;}
 .public-home #featured {padding-block:clamp(44px,7vw,96px);}
 .public-home #featured .section-heading,.public-home #categories .section-heading,.public-home #services .section-heading {padding-bottom:14px;border-bottom:1px solid var(--studio-rule);}
@@ -57,8 +49,6 @@
 .public-shell .category-image:is(:hover,:focus-visible) .category-open {color:#2c1823;transform:none;opacity:1;}
 .public-shell .categories-footnote {background:#eee3d7;border-color:var(--studio-rule);color:var(--studio-muted);font-size:13px;}
 .public-shell .category-number {color:#fff4e6;}
-.public-shell .filter-chip {min-height:44px;color:var(--studio-wine-dark);background:transparent;border:1px solid #997681;border-radius:99px;}
-.public-shell .filter-chip:is(.active,:hover) {background:var(--studio-wine);border-color:var(--studio-wine);color:#fff7ed;}
 .public-shell .service-icon {background:#6b314a10;color:var(--studio-wine);border-color:var(--studio-rule);}
 .public-shell :is(.contact-info-card,.route-book .booking-card) {border-color:var(--studio-rule);}
 .public-home :is(.contact-info-card,.contact-section .enquiry-form) {background:var(--studio-surface);color:var(--studio-ink);border-color:var(--studio-rule);}
@@ -71,7 +61,6 @@
 .public-shell .reel-screen video {aspect-ratio:16/9;background:#160f13;}
 .public-home .studio-callout {color:#fff4e8;background:var(--studio-deep);border-color:#b2845a77;}
 .public-home .studio-callout .eyebrow {color:#ffdbac;}
-.public-home .studio-callout .button-gold {background:#f1c98f;color:#28181f;border-color:#f1c98f;}
 .public-shell .about-editorial {gap:clamp(18px,5vw,68px);}
 .public-shell .about-editorial > :is(img,figure) {border-radius:8px;}
 .public-shell .contact-editorial {padding-top:8px;}
@@ -88,7 +77,7 @@
 .route-book .booking-intro {color:var(--studio-muted);max-width:68ch;}
 .route-book .booking-steps {display:flex;flex-wrap:wrap;gap:7px 16px;padding:0;list-style:none;margin:18px 0 0;font-size:13px;color:var(--studio-muted);}
 .booking-steps li {display:flex;align-items:center;gap:7px;}
-.booking-steps li span {display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#ead9d5;color:var(--studio-wine-dark);font-size:10px;font-weight:700;}
+.booking-steps li span {display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:var(--studio-gold-soft);color:var(--studio-ink);font-size:10px;font-weight:700;}
 .route-book .booking-layout {margin-top:18px;}
 .route-book .booking-layout>.booking-card {background:var(--studio-surface);border-top:2px solid var(--studio-bronze);padding:clamp(15px,2.8vw,34px);border-radius:9px;}
 .route-book .booking-card h2 {font:500 clamp(23px,3vw,35px)/1.14 var(--serif);margin:0 0 15px;color:var(--studio-ink);}
@@ -138,10 +127,10 @@
   background:#fffaf3; box-shadow:0 9px 26px #39202d0b;
 }
 .service-offer-art {
-  --art:#52263a; --art-light:#71384d; --art-ink:#f3d8a0;
+  --art:#52263a; --art-light:#71384d; --art-ink:var(--gold-bright);
   position:relative; isolation:isolate; display:flex; align-items:center; gap:11px;
   min-height:clamp(77px,8vw,111px); overflow:hidden; padding:13px clamp(16px,2.5vw,25px);
-  color:var(--art-ink); border-bottom:1px solid #ad7a44;
+  color:var(--art-ink); border-bottom:1px solid var(--studio-bronze);
   background:linear-gradient(110deg,var(--art),var(--art-light));
 }
 [data-service="videography"] .service-offer-art {--art:#342128;--art-light:#63473d;}
@@ -175,9 +164,9 @@
 .service-offer-details li + li {margin-top:4px;}
 .public-shell .service-offer-link {
   text-decoration:none; padding:7px 12px; border-radius:6px;
-  background:#52263a; color:#fff4e5;
+
 }
-.public-shell .service-offer-link:hover {background:#3e1b2c;color:#fff;}
+
 .service-offer :is(summary,a):focus-visible {outline:2px solid #78364e; outline-offset:3px;}
 @media(max-width:620px) {
   .route-services .edition-service-menu {grid-template-columns:1fr;}

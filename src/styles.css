@@ -10,8 +10,6 @@
   --panel-2: #15191d;
   --line: rgba(219, 177, 103, .22);
   --line-soft: rgba(255, 255, 255, .1);
-  --gold: #d9ad63;
-  --gold-bright: #f4cf8b;
   --text: #f4f0e8;
   --muted: #a6a8aa;
   --serif: "Playfair Display", Georgia, serif;
@@ -63,10 +61,6 @@ img { display: block; max-width: 100%; }
 .language-toggle button.active { color: var(--gold-bright); background: rgba(217,173,99,.12); }
 .button { display: inline-flex; min-height: 43px; justify-content: center; align-items: center; gap: 11px; padding: 0 18px; border: 1px solid transparent; border-radius: 2px; font-size: 11px; font-weight: 700; letter-spacing: .01em; cursor: pointer; transition: background .2s ease, color .2s ease, transform .2s ease, border-color .2s ease; }
 .button:hover { transform: translateY(-2px); }
-.button-gold { color: #100e0a; background: linear-gradient(110deg, #e5bd73, #f6d698); border-color: #e3be7b; }
-.button-gold:hover { background: #f7dda6; }
-.button-outline { color: #f4f0e8; background: rgba(8,10,12,.35); border-color: rgba(242,220,180,.43); }
-.button-outline:hover { border-color: var(--gold-bright); background: rgba(217,173,99,.1); }
 .header-cta { min-height: 37px; padding: 0 13px; font-size: 10px; }
 .mobile-menu-toggle { display: none; }
 .hero { position: relative; display: grid; grid-template-columns: minmax(330px, .8fr) minmax(0, 1.2fr); min-height: 510px; align-items: center; padding-top: 39px; padding-bottom: 57px; }
@@ -114,7 +108,6 @@ img { display: block; max-width: 100%; }
 .text-button { padding: 0; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
 .filter-chip { padding: 8px 14px; color: #9a9d9f; background: #101316; border: 1px solid #292d30; border-radius: 999px; font-size: 10px; cursor: pointer; transition: all .2s ease; }
-.filter-chip:hover, .filter-chip.active { color: var(--gold-bright); border-color: #70572f; background: rgba(217,173,99,.1); }
 .category-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 25px 17px; }
 .category-card { min-width: 0; animation: fade-up .45s both; }
 .category-image { position: relative; display: block; overflow: hidden; aspect-ratio: 4 / 3; background: #17191b; border: 1px solid #26292b; }
