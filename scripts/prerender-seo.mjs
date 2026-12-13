@@ -42,6 +42,20 @@ export function renderSeoHtml(template, pathname, language = "en") {
   html = canonicalMatcher.test(html)
     ? html.replace(canonicalMatcher, canonical)
     : html.replace("</head>", "    " + canonical + "\n  </head>");
+  if (pathname === "/book") {
+    // Paint a stable, usable title before the application bundle and the slot query arrive.
+    html=html.replace('<div id="root"></div>', `<div id="root">
+      <div class="site-shell public-shell route-book">
+        <header class="site-header studio-header"><a class="brand" href="/"><span class="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a></header>
+        <main class="section-wrap inner-page">
+          <div class="edition-page-title"><p class="eyebrow"><span></span>THE GOLDEN FILMS BOOKING DESK</p><h1>Request a photography slot</h1></div>
+          <p class="booking-intro">Choose a time and send a request. Golden Films confirms it manually. No online payment.</p>
+          <div class="booking-progress" role="status"><span aria-hidden="true"></span>Opening the booking desk…</div>
+          <noscript><p>To use online booking, enable JavaScript. You can also <a href="/contact/">contact Golden Films</a> about a date.</p></noscript>
+        </main>
+      </div>
+    </div>`);
+  }
   return html;
 }
 

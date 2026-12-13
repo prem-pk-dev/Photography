@@ -5,6 +5,7 @@ import Pages from "./Pages";
 import {SiteAssetsProvider} from "./SiteAssets";
 import "./styles.css";
 import "./edition.css";
+import "./public-studio.css";
 import "./admin-studio.css";
 
 const path = window.location.pathname.replace(/\/$/, "") || "/";
