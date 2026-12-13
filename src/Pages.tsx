@@ -3,7 +3,7 @@ import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
 import {createSizedPhoto,PhotoSizingError,maxUploadBytes} from "./photoSizing";
 import {assetSlots, assetPhoto, type AssetMap, type AssetReplacement} from "./assetSlots";
-import {useSiteAssets} from "./SiteAssets";
+import {SiteLogo, useSiteAssets} from "./SiteAssets";
 import {acceptFiles, allUploadTypes, normalizeUploadFile, photoUploadTypes, uploadFacingError, videoUploadTypes} from "./uploadFile";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, House, Layers3, CalendarDays, Inbox, Settings2, History, ChevronDown, CircleAlert, Check, ExternalLink } from "lucide-react";
@@ -39,7 +39,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   return <div className={publicPage ? `site-shell public-shell route-${current.replace(/^\//, "").replace(/[^a-z-]/g, "")}` : `site-shell admin-shell${current === "/admin" ? " admin-dashboard-shell" : ""}`}>
     <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
     {publicPage ? <PublicHeader language={language} current={current} /> : <header className="admin-topbar">
-      <a className="brand" href="/admin/"><span className="brand-mark"><Aperture size={23} aria-hidden="true" /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>STUDIO CONSOLE</small></span></a>
+      <a className="brand" href="/admin/"><span className="brand-mark"><SiteLogo fallback={<Aperture size={23} aria-hidden="true" />} /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>STUDIO CONSOLE</small></span></a>
       <a className="button button-outline" href={localizedPath("/", language)}>{language === "hi" ? "वेबसाइट देखें" : "View site"}<ExternalLink size={15} aria-hidden="true" /></a>
     </header>}
     {params.get("preview") === "1" && <div className="demo-banner">{language === "hi" ? "ड्राफ़्ट प्रीव्यू — अप्रकाशित पेज सामग्री" : "Draft preview — unpublished page content"}</div>}

@@ -1,6 +1,8 @@
 import {categories, projects} from "./data.ts";
 import {reels} from "./reels.ts";
 
+export const defaultBrandLogo = "/brand/golden-films-camera.webp";
+
 export const homeAboutPhoto = "https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&w=1100&q=82";
 export const homeAboutAlt = {en: "Photographer at work — demo image", hi:"काम करते फोटोग्राफर — डेमो इमेज"};
 
@@ -14,7 +16,7 @@ export const assetSlots: AssetSlot[] = [
   ...reels.map((r,i) => ({id:"reel-poster-"+(i+1), label:r.title.en, fallback:r.poster, group:"Showreel thumbnails", path:"/showreel/#reels-heading"})),
   {id:"home-about-photo",label:"Homepage studio strip",fallback:homeAboutPhoto,group:"Studio photography",path:"/#about"},
   {id:"about-portrait",label:"About page default photo",fallback:categories[7].image,group:"Studio photography",path:"/about/"},
-  {id:"brand-logo",label:"Header and footer logo mark",fallback:"",group:"Brand",path:"/"},
+  {id:"brand-logo",label:"Header and footer logo mark",fallback:defaultBrandLogo,group:"Brand",path:"/"},
   {id:"brand-favicon",label:"Browser tab icon",fallback:"/favicon.svg",group:"Brand",path:"/"},
 ];
 

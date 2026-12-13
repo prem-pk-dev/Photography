@@ -1,6 +1,6 @@
 import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {assetPhoto, homeAboutPhoto, homeAboutAlt} from "./assetSlots";
-import {useSiteAssets} from "./SiteAssets";
+import {SiteLogo, useSiteAssets} from "./SiteAssets";
 import { useEffect, useMemo, useState } from "react";
 import {
   Aperture, ArrowDownRight, ArrowRight, CalendarDays, Camera, Check, Clapperboard, Play,
@@ -306,7 +306,7 @@ export default function App() {
         <section className="about-section section-wrap" id="about">
           <div className="about-visual">
             <img {...assetPhoto(visualAssets,"home-about-photo",homeAboutPhoto,homeAboutAlt[language],language)} loading="lazy" />
-            <span className="about-stamp"><Aperture size={22} /><span>GOLDEN<br />FILMS</span></span>
+            <span className="about-stamp"><SiteLogo fallback={<Aperture size={22} aria-hidden="true" />} /><span>GOLDEN<br />FILMS</span></span>
             {!visualAssets["home-about-photo"]?.url && <p className="about-caption">{language === "hi" ? "स्टूडियो की नमूना तस्वीर" : "Studio sample image"}</p>}
           </div>
           <div className="about-copy">
