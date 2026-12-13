@@ -15,7 +15,7 @@
 
 /* One full image, one clear proposition, two obvious next steps. */
 .public-home { color: #f7eee6; }
-.public-home .hero.section-wrap { width: min(1520px, 100%); min-height: clamp(560px, 74svh, 820px); grid-template-columns: minmax(0,1fr); align-items: end; padding: clamp(32px, 6vw, 96px); border-bottom: 1px solid #fbcb9139; }
+.public-home .hero.section-wrap { min-height: clamp(560px, 74svh, 820px); grid-template-columns: minmax(0,1fr); align-items: end; padding: clamp(32px, 6vw, 96px); border-bottom: 1px solid #fbcb9139; }
 .public-home .hero-copy { max-width: 780px; }
 .public-home .hero-copy .eyebrow { color: #ffd99f; font-size: 11px; }
 .public-home .hero h1 { max-width: 13ch; font-size: clamp(63px, 9.2vw, 141px); line-height: .94; color: #fff7ec; letter-spacing: -.062em; }
