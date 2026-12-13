@@ -1,3 +1,5 @@
+import { assetSlots, type AssetReplacement } from "../src/assetSlots.ts";
+
 interface D1Result<T = unknown> {
   results?: T[];
   success: boolean;
@@ -777,6 +779,85 @@ async function writePortfolioContent(db: D1Binding, content: Record<string,strin
   if (result.some(item => !item.success)) throw new Error("portfolio_content_write_failed");
 }
 
+const publicAssetIds = new Set(assetSlots.map(slot => slot.id));
+const assetKey = (id: string, state: "draft" | "published") => "cms.visual." + id + "." + state;
+function parseAssetReplacement(value: unknown): AssetReplacement | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const fields = value as Record<string,unknown>;
+  if (Object.keys(fields).some(key => !["url","altEn","altHi"].includes(key))) return null;
+  const {url,altEn,altHi} = fields;
+  if (typeof url !== "string" || typeof altEn !== "string" || typeof altHi !== "string") return null;
+  const clean = {url:url.trim(),altEn:altEn.trim(),altHi:altHi.trim()};
+  if (clean.url.length > 500 || clean.altEn.length > 200 || clean.altHi.length > 200 ||
+      (clean.url && !isStudioMediaUrl(clean.url,"image")) || /[<>]/.test(clean.altEn + clean.altHi)) return null;
+  return clean.url ? clean : {url:"",altEn:"",altHi:""};
+}
+
+async function handleSiteAssetsApi(request: Request, env: Env, url: URL): Promise<Response | null> {
+  const path = url.pathname;
+  const publicRead = path === "/api/site-assets" && request.method === "GET";
+  const adminRead = path === "/api/admin/site-assets" && request.method === "GET";
+  const save = path === "/api/admin/site-assets/save" && request.method === "POST";
+  const publish = path === "/api/admin/site-assets/publish" && request.method === "POST";
+  if (!publicRead && !adminRead && !save && !publish) return null;
+  if (!env.DB) return publicRead ? json({assets:{}}) : json({error:"database_not_configured"},503);
+  const db = env.DB;
+  const admin = publicRead ? null : await currentAdmin(request,env);
+  if (!publicRead && !admin) return json({error:"unauthorized"},401);
+  if ((save || publish) && admin?.role !== "owner") return json({error:"forbidden"},403);
+  try {
+    if (publicRead || adminRead) {
+      let rows: SettingRow[];
+      try {
+        rows = (await db.prepare(publicRead
+          ? "SELECT setting_key, setting_value, updated_at FROM site_settings WHERE setting_key GLOB 'cms.visual.*.published'"
+          : "SELECT setting_key, setting_value, updated_at FROM site_settings WHERE setting_key GLOB 'cms.visual.*'").all<SettingRow>()).results ?? [];
+      } catch (error) {
+        if (!missingPortfolioSettingsTable(error)) throw error;
+        return publicRead ? json({assets:{}}) : json({error:"asset_settings_unavailable"},503);
+      }
+      const assets: Record<string,AssetReplacement> = {};
+      const drafts: Record<string,AssetReplacement> = {};
+      for (const row of rows) {
+        const match = /^cms\.visual\.([a-z0-9-]+)\.(draft|published)$/.exec(row.setting_key);
+        if (!match || !publicAssetIds.has(match[1]) || (publicRead && match[2] !== "published")) continue;
+        try {
+          const value = parseAssetReplacement(JSON.parse(row.setting_value));
+          if (value) (match[2] === "published" ? assets : drafts)[match[1]] = value;
+        } catch { /* An invalid stored row must not break the other assets. */ }
+      }
+      return json(publicRead ? {assets} : {assets,drafts});
+    }
+    const body = await readAdminJson(request);
+    const id = typeof body?.id === "string" ? body.id : "";
+    if (!publicAssetIds.has(id)) return json({error:"invalid_asset_slot"},400);
+    const draft = assetKey(id,"draft");
+    if (publish) {
+      const stored = await portfolioSetting(db,draft);
+      if (!stored) return json({error:"draft_not_found"},404);
+      const value = parseAssetReplacement(JSON.parse(stored.setting_value));
+      const expected = parseAssetReplacement(body?.asset);
+      if (!value || !expected || JSON.stringify(value) !== JSON.stringify(expected)) return json({error:"draft_changed"},409);
+      const result = await db.batch([
+        db.prepare("INSERT INTO site_settings (setting_key, setting_value, updated_at) SELECT ?, setting_value, datetime('now') FROM site_settings WHERE setting_key = ? AND setting_value = ? ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = excluded.updated_at").bind(assetKey(id,"published"),draft,stored.setting_value),
+        db.prepare("INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id) SELECT ?, ?, 'site_visual_published', 'site_asset', ? WHERE changes() = 1").bind(crypto.randomUUID(),admin?.id,id),
+      ]);
+      if ((result[0]?.meta?.changes ?? 0) !== 1) return json({error:"draft_changed"},409);
+      return json({ok:true,asset:value});
+    }
+    const value = parseAssetReplacement(body?.asset);
+    if (!value) return json({error:"invalid_asset"},400);
+    const result = await db.batch([
+      writePortfolioSetting(db,draft,JSON.stringify(value)),
+      db.prepare("INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id) VALUES (?, ?, 'site_visual_saved_draft', 'site_asset', ?)").bind(crypto.randomUUID(),admin?.id,id),
+    ]);
+    if (result.some(item => !item.success)) throw new Error("asset_draft_write_failed");
+    return json({ok:true,asset:value});
+  } catch {
+    return json({error:"asset_settings_unavailable"},503);
+  }
+}
+
 async function handleContentApi(request: Request, env: Env, url: URL): Promise<Response | null> {
   const path = url.pathname;
   if (path === "/api/content" && request.method === "GET") {
@@ -1059,6 +1140,8 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   const adminAuthResponse = await handleAdminAuth(request, env, url);
   if (adminAuthResponse) return adminAuthResponse;
+  const siteAssetsResponse = await handleSiteAssetsApi(request, env, url);
+  if (siteAssetsResponse) return siteAssetsResponse;
   const contentResponse = await handleContentApi(request, env, url);
   if (contentResponse) return contentResponse;
 

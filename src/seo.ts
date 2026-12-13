@@ -84,7 +84,7 @@ export function applySeoMetadata(pathname: string, language: SiteLanguage = "en"
   document.title = metadata.title;
   document.documentElement.lang = metadata.language;
   setMeta("name", "description", metadata.description);
-  setMeta("name", "robots", metadata.robots);
+  setMeta("name", "robots", new URLSearchParams(window.location.search).has("asset-preview") ? "noindex,nofollow" : metadata.robots);
   setMeta("property", "og:title", metadata.title);
   setMeta("property", "og:description", metadata.description);
   setMeta("property", "og:type", "website");

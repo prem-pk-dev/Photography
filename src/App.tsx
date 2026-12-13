@@ -1,3 +1,5 @@
+import {assetPhoto, homeAboutPhoto, homeAboutAlt} from "./assetSlots";
+import {SiteLogo,useSiteAssets} from "./SiteAssets";
 import { useEffect, useMemo, useState } from "react";
 import {
   Aperture, ArrowDownRight, ArrowRight, CalendarDays, Camera, Check, Clapperboard, Play,
@@ -141,6 +143,7 @@ const services = [
 ];
 const filterKeys = ["all", "photography", "videography", "editing"] as const;
 export default function App() {
+  const visualAssets=useSiteAssets();
   const [language, setLanguage] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -211,7 +214,7 @@ export default function App() {
       {isDraftPreview && <div className="demo-banner">Draft preview — unpublished homepage content</div>}
       <header className="site-header">
         <a className="brand" href="#home" aria-label="Golden Films home">
-          <span className="brand-mark"><Aperture size={28} strokeWidth={1.6} /></span>
+          <span className="brand-mark"><SiteLogo fallback={<Aperture size={28} strokeWidth={1.6} />}/></span>
           <span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span>
         </a>
         <button className="mobile-menu-toggle" type="button" aria-label={language === "hi" ? (menuOpen ? "मेन्यू बंद करें" : "मेन्यू खोलें") : (menuOpen ? "Close navigation" : "Open navigation")} aria-controls="home-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
@@ -274,7 +277,7 @@ export default function App() {
             }) : projects.filter((project) => project.featured).slice(0, 3).map((project, index) => (
               <article className={`project-card project-card-${index + 1}`} key={project.id}>
                 <div className="project-image">
-                  <img src={project.image} alt={project.imageAlt[language]} loading="lazy" />
+                  <img {...assetPhoto(visualAssets,"sample-"+project.id,project.image,project.imageAlt[language],language)} loading="lazy" />
                   <div className="project-image-overlay" />
                   <span className="demo-tag">{t.demo}</span>
                   <span className="project-index">0{index + 1}</span>
@@ -297,9 +300,9 @@ export default function App() {
             {filteredCategories.slice(0, 4).map((category, index) => (
               <article className="category-card" key={category.id} style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
                 <a href={portfolioCategoryPath(category.id, language)} className="category-image" aria-label={category.title[language]}>
-                  <img src={category.image} alt={category.imageAlt[language]} loading="lazy" />
+                  <img {...assetPhoto(visualAssets,"category-"+category.id,category.image,category.imageAlt[language],language)} loading="lazy" />
                   <span className="image-vignette" />
-                  <span className="demo-tag">{t.demo}</span>
+                  {!visualAssets["category-"+category.id]?.url && <span className="demo-tag">{t.demo}</span>}
                   <span className="category-number">{String(categories.findIndex((item) => item.id === category.id) + 1).padStart(2, "0")}</span>
                   <span className="category-open"><ArrowDownRight size={17} /></span>
                 </a>
@@ -307,7 +310,7 @@ export default function App() {
               </article>
             ))}
           </div>
-          <div className="categories-footnote"><ImageIcon size={15} /> {language === "en" ? "Category cover images are samples. Published projects are shown separately." : "कैटेगरी की कवर तस्वीरें नमूने हैं। प्रकाशित प्रोजेक्ट अलग दिखाए गए हैं।"}</div>
+          <div className="categories-footnote"><ImageIcon size={15} /> {language === "en" ? "Default category photos are marked as samples. Published projects are shown separately." : "डिफ़ॉल्ट कैटेगरी तस्वीरों पर नमूने का लेबल है। प्रकाशित प्रोजेक्ट अलग दिखाए गए हैं।"}</div>
         </section>
 
         <section className="services-section section-wrap" id="services">
@@ -326,9 +329,9 @@ export default function App() {
 
         <section className="about-section section-wrap" id="about">
           <div className="about-visual">
-            <img src="https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&w=1100&q=82" alt={language === "en" ? "Photographer at work — demo image" : "काम करते फोटोग्राफर — डेमो इमेज"} loading="lazy" />
+            <img {...assetPhoto(visualAssets,"home-about-photo",homeAboutPhoto,homeAboutAlt[language],language)} loading="lazy" />
             <span className="about-stamp"><Aperture size={22} /><span>GOLDEN<br />FILMS</span></span>
-            <p className="about-caption">{language === "hi" ? "स्टूडियो की नमूना तस्वीर" : "Studio sample image"}</p>
+            {!visualAssets["home-about-photo"]?.url && <p className="about-caption">{language === "hi" ? "स्टूडियो की नमूना तस्वीर" : "Studio sample image"}</p>}
           </div>
           <div className="about-copy">
             <p className="eyebrow">{t.aboutEyebrow}</p><h2>{t.aboutTitle}</h2><p>{t.aboutText}</p>
@@ -369,7 +372,7 @@ export default function App() {
       </main>
 
       <footer className="site-footer section-wrap">
-        <div className="footer-brand"><a className="brand" href="#home"><span className="brand-mark"><Aperture size={25} /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a><p>{t.footerLine}</p><span className="footer-demo"><Sparkles size={13} /> {t.demo}</span></div>
+        <div className="footer-brand"><a className="brand" href="#home"><span className="brand-mark"><SiteLogo fallback={<Aperture size={25} />}/></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a><p>{t.footerLine}</p><span className="footer-demo"><Sparkles size={13} /> {t.demo}</span></div>
         <div className="footer-column"><h3>{t.quickLinks}</h3><a href="#home">{t.nav[0]}</a><a href={localizedPath("/portfolio/", language)}>{t.nav[1]}</a><a href="#featured">{t.featuredTitle}</a><a href="#about">{t.nav[3]}</a></div>
         <div className="footer-column"><h3>{t.services}</h3>{services.map((item) => <button type="button" key={item.id} onClick={() => jumpToCategories(item.id.includes("editing") ? "editing" : item.id as PortfolioGroup)}>{item.title[language]}</button>)}</div>
         <div className="footer-column"><h3>{t.contact}</h3><a href={localizedPath(availabilityPath, language)}>{t.contactSunil}</a><a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a><a href="tel:+918949800427">Call us</a><a href="mailto:prem92006@gmail.com">prem92006@gmail.com</a></div>
