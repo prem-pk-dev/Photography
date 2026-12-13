@@ -476,15 +476,26 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
     const from = cleanText(url.searchParams.get("from"), 10);
     const to = cleanText(url.searchParams.get("to"), 10);
     if (!service || !isValidDate(from) || !isValidDate(to) || !from || !to || to < from) return json({ error: "invalid_slot_query" }, 400);
+    const source = "FROM booking_slots s WHERE s.status = 'available' AND s.service_slug = ? " +
+      "AND s.slot_date >= date('now') AND s.slot_date BETWEEN ? AND ? ";
+    const columns = "SELECT s.id,s.service_slug,s.slot_date,s.starts_at,s.ends_at ";
+    const active = "SELECT COUNT(*) FROM bookings b WHERE b.slot_id = s.id AND b.status IN ('pending','confirmed')";
+    const order = " ORDER BY s.slot_date,s.starts_at LIMIT 200";
     try {
-      const result = await env.DB.prepare(
-        "SELECT s.id,s.service_slug,s.slot_date,s.starts_at,s.ends_at FROM booking_slots s " +
-        "WHERE s.status = 'available' AND s.service_slug = ? AND s.slot_date >= date('now') AND s.slot_date BETWEEN ? AND ? " +
-        "AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.slot_id = s.id AND b.status IN ('pending','confirmed')) " +
-        "ORDER BY s.slot_date,s.starts_at LIMIT 200"
-      ).bind(service, from, to).all();
+      const result = await env.DB.prepare(columns + source + "AND (" + active + ") < s.capacity" + order)
+        .bind(service, from, to).all();
       return json({ slots: result.results ?? [] });
-    } catch { return json({ error: "booking_service_unavailable" }, 503); }
+    } catch (error) {
+      // Roll the code out independently: deployments without 0009 keep the one-place behavior.
+      if (error instanceof Error && error.message.includes("no such column: s.capacity")) {
+        try {
+          const result = await env.DB.prepare(columns + source + "AND (" + active + ") = 0" + order)
+            .bind(service, from, to).all();
+          return json({ slots: result.results ?? [] });
+        } catch { /* Use the same unavailable response. */ }
+      }
+      return json({ error: "booking_service_unavailable" }, 503);
+    }
   }
 
   if (path === "/api/bookings" && request.method === "POST") {
@@ -511,6 +522,7 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       return json({ ok: true, booking: { id, status: "pending", slotDate: slot.slot_date }, message: "Request submitted. Your slot is not confirmed until Golden Films approves it." }, 201);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
+      if (message.includes("booking_capacity_reached")) return json({ error: "slot_unavailable" }, 409);
       if (message.includes("UNIQUE constraint failed")) return json({ error: "slot_already_requested" }, 409);
       return json({ error: "booking_create_unavailable" }, 503);
     }
