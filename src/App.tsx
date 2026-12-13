@@ -1,4 +1,3 @@
-import {PhotoTrigger} from "./PhotoViewer";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {assetPhoto, homeAboutPhoto, homeAboutAlt} from "./assetSlots";
 import {SiteLogo, useSiteAssets} from "./SiteAssets";
@@ -226,10 +225,9 @@ export default function App() {
             </div>
             <a className="hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
           </div>
-          <figure className="hero-visual" data-photo-frame>
+          <figure className="hero-visual">
             <img src={siteContent.heroImageUrl || heroImage} alt={siteContent[language === "hi" ? "heroImageAltHi" : "heroImageAltEn"] || (siteContent.heroImageUrl ? "" : language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज")} fetchPriority="high" width={1536} height={1024} />
             <div className="hero-image-shade" />
-            <PhotoTrigger language={language}/>
             {!siteContent.heroImageUrl && <figcaption className="hero-image-note"><span>{language === "en" ? "SAMPLE IMAGE" : "नमूना तस्वीर"}</span><small>{language === "en" ? "The last light" : "ढलती रोशनी"}</small></figcaption>}
           </figure>
           <span className="edition-mark" aria-hidden="true">01 / GOLDEN FILMS</span>
@@ -246,20 +244,19 @@ export default function App() {
               const title = (language === "hi" ? project.title_hi : project.title_en) || project.title_en || project.slug;
               const category = categories.find(item => categoryMatches(item.id, project.category_slug));
               return <article className={`project-card project-card-${index + 1}`} key={project.id}>
-                <div className="photo-frame" data-photo-frame><a className="project-image" href={category ? portfolioCategoryPath(category.id, language) : localizedPath("/portfolio/#portfolio-projects", language)} aria-label={title}>
+                <a className="project-image" href={category ? portfolioCategoryPath(category.id, language) : localizedPath("/portfolio/#portfolio-projects", language)} aria-label={title}>
                   <img src={project.cover_image_url} alt={title} loading="lazy" decoding="async" />
                   <span className="project-index" aria-hidden="true">0{index + 1}</span>
-                </a><PhotoTrigger language={language} linked/></div>
+                </a>
                 <div className="project-card-copy"><p>{category?.title[language] || project.category_slug.replaceAll("-", " ")}</p><h3>{title}</h3></div>
               </article>;
             }) : projects.filter((project) => project.featured).slice(0, 3).map((project, index) => (
               <article className={`project-card project-card-${index + 1}`} key={project.id}>
-                <div className="project-image" data-photo-frame>
+                <div className="project-image">
                   <img {...assetPhoto(visualAssets,"sample-"+project.id,project.image,project.imageAlt[language],language)} loading="lazy" />
                   <div className="project-image-overlay" />
                   <span className="demo-tag">{t.demo}</span>
                   <span className="project-index">0{index + 1}</span>
-                  <PhotoTrigger language={language}/>
                 </div>
                 <div className="project-card-copy"><p>{project.category[language]}</p><h3>{project.title[language]}</h3><span>{t.previewOnly}</span></div>
               </article>
@@ -278,13 +275,13 @@ export default function App() {
           <div className="category-grid">
             {filteredCategories.slice(0, 4).map((category, index) => (
               <article className="category-card" key={category.id} style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
-                <div className="photo-frame" data-photo-frame><a href={portfolioCategoryPath(category.id, language)} className="category-image" aria-label={category.title[language]}>
+                <a href={portfolioCategoryPath(category.id, language)} className="category-image" aria-label={category.title[language]}>
                   <img {...assetPhoto(visualAssets,"category-"+category.id,category.image,category.imageAlt[language],language)} loading="lazy" />
                   <span className="image-vignette" />
                   {!visualAssets["category-"+category.id]?.url && <span className="demo-tag">{t.demo}</span>}
                   <span className="category-number">{String(categories.findIndex((item) => item.id === category.id) + 1).padStart(2, "0")}</span>
                   <span className="category-open"><ArrowDownRight size={17} /></span>
-                </a><PhotoTrigger language={language} linked/></div>
+                </a>
                 <div className="category-card-copy"><h3>{category.title[language]}</h3><p>{category.group === "photography" ? (language === "en" ? "Photography" : "फोटोग्राफी") : category.group === "videography" ? (language === "en" ? "Films & motion" : "फिल्में और वीडियो") : (language === "en" ? "Creative editing" : "क्रिएटिव एडिटिंग")}</p></div>
               </article>
             ))}
@@ -307,9 +304,8 @@ export default function App() {
         </section>
 
         <section className="about-section section-wrap" id="about">
-          <div className="about-visual" data-photo-frame>
+          <div className="about-visual">
             <img {...assetPhoto(visualAssets,"home-about-photo",homeAboutPhoto,homeAboutAlt[language],language)} loading="lazy" />
-            <PhotoTrigger language={language}/>
             <span className="about-stamp"><SiteLogo fallback={<Aperture size={22} aria-hidden="true" />} /><span>GOLDEN<br />FILMS</span></span>
             {!visualAssets["home-about-photo"]?.url && <p className="about-caption">{language === "hi" ? "स्टूडियो की नमूना तस्वीर" : "Studio sample image"}</p>}
           </div>
