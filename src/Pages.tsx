@@ -4,6 +4,7 @@ import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
 import {createSizedPhoto,PhotoSizingError,maxUploadBytes} from "./photoSizing";
 import {assetSlots, assetPhoto, type AssetMap, type AssetReplacement} from "./assetSlots";
 import {useSiteAssets} from "./SiteAssets";
+import {acceptFiles, allUploadTypes, normalizeUploadFile, photoUploadTypes, uploadFacingError, videoUploadTypes} from "./uploadFile";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, House, Layers3, CalendarDays, Inbox, Settings2, History, ChevronDown, CircleAlert, Check, ExternalLink } from "lucide-react";
 import { categories, projects } from "./data";
@@ -251,10 +252,11 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
   const linkedPreview = studioPreviewUrl(value, kind);
   const preview = (file ? localPreview : linkedPreview || (!value ? fallbackPreview : "")) || "";
   const [unavailablePreview, setUnavailablePreview] = useState("");
-  const fileTypes = kind === "hero" ? "image/jpeg,image/png,image/webp,image/gif" : "video/mp4,video/webm";
-  const selectFile = (next: File | null) => {
+  const fileTypes = kind === "hero" ? photoUploadTypes : videoUploadTypes;
+  const selectFile = (candidate: File | null) => {
+    const next = candidate && normalizeUploadFile(candidate);
     setAck(false); setMessage(""); photoSize.clear();
-    if (next && (next.size < 1 || next.size > maxUploadBytes || !fileTypes.split(",").includes(next.type))) {
+    if (next && (next.size < 1 || next.size > maxUploadBytes || !fileTypes.includes(next.type))) {
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
       setMessage(next.size > maxUploadBytes ? "Choose a file up to 20 MiB." : "That file format is not supported.");
@@ -273,9 +275,7 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
       const response = await fetch("/api/admin/projects/media/upload", { method: "POST", credentials: "same-origin", body: form });
       const data = await response.json() as { previewUrl?: string; error?: string; githubStatus?: number; auditRecorded?: boolean };
       if (!response.ok || !data.previewUrl) {
-        setMessage(data.error === "media_storage_not_configured" ? "GitHub storage is not configured." :
-          data.githubStatus ? "GitHub refused the upload (HTTP " + data.githubStatus + "). Check the media repository connection." :
-          data.error === "file_signature_mismatch" || data.error === "unsupported_media_type" ? "This file is not a supported image or video." : "Upload did not finish. Try again.");
+        setMessage(uploadFacingError(data.error, response.status, data.githubStatus));
         return;
       }
       invalidateMediaLibrary();
@@ -305,7 +305,7 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
         </div>
         <label className={"media-picker" + (disabled || working ? " is-disabled" : "")}>
           <UploadCloud size={23} aria-hidden="true" /><span>{file || linkedPreview ? "Choose a different file" : "Choose file"}</span>
-          <input ref={fileInput} type="file" accept={fileTypes} onChange={e => selectFile(e.target.files?.[0] ?? null)} />
+          <input ref={fileInput} type="file" accept={acceptFiles(fileTypes)} onChange={e => selectFile(e.target.files?.[0] ?? null)} />
         </label>
         {file && <><div className="media-picked"><span>{file.name}</span><small>{(file.size / (1024 * 1024)).toFixed(2)} MiB</small>
           <button type="button" onClick={() => { selectFile(null); if (fileInput.current) fileInput.current.value = ""; }}>Remove</button>
@@ -892,6 +892,10 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
   const [uploadIsPublic, setUploadIsPublic] = useState(false);
   const [uploadIsCover, setUploadIsCover] = useState(false);
   const [uploadAcknowledged, setUploadAcknowledged] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [showCoverPicker, setShowCoverPicker] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState("");
+  const firstProjectField = useRef<HTMLInputElement>(null);
   const [storage, setStorage] = useState<"checking"|"configured"|"unavailable">("checking");
   const videoUpload = uploadFile?.type.startsWith("video/") === true;
 
@@ -925,6 +929,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
 
   const saveProject = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving || coverUploading) return;
     setSaving(true);
     setMessage("");
     try {
@@ -936,7 +941,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       const data = await response.json() as { id?: string; error?: string };
       if (!response.ok || !data.id) throw new Error(data.error || "save_failed");
       setSelectedProjectId(data.id);
-      setMessage("Project saved. Public visitors see it only when status is Published.");
+      setMessage(project.status === "draft" ? "Draft saved. You can now upload project photos or videos below." : "Project saved and published.");
       await load();
     } catch {
       setMessage("Could not save project. Check the category, HTTPS cover URL and database schema.");
@@ -969,10 +974,10 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
   const uploadMedia = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canPublish || !selectedProjectId || !uploadFile || saving || storage !== "configured" || !uploadAcknowledged || uploadPhotoSize.invalid) return;
-    if (!uploadFile.size || uploadFile.size > maxUploadBytes) { setMessage("Choose a file no larger than 20 MiB."); return; }
+    if (!uploadFile.size || uploadFile.size > maxUploadBytes) { setUploadMessage("Choose a file no larger than 20 MiB."); return; }
     const target = event.currentTarget;
     setSaving(true);
-    setMessage("");
+    setUploadMessage("");
     try {
       const prepared=await createSizedPhoto(uploadFile,projectUploadPreview,uploadPhotoSize.size);
       const form = new FormData();
@@ -987,10 +992,10 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       const response = await fetch("/api/admin/projects/media/upload", {
         method: "POST", credentials: "same-origin", body: form
       });
-      const data = await response.json() as { error?: string; previewUrl?:string; isCover?:boolean };
+      const data = await response.json() as { error?: string; githubStatus?:number; previewUrl?:string; isCover?:boolean };
       if (!response.ok) {
-        if (data.error === "media_storage_not_configured") throw new Error("storage_not_configured");
-        throw new Error(data.error || "upload_failed");
+        setUploadMessage(uploadFacingError(data.error, response.status, data.githubStatus));
+        return;
       }
       invalidateMediaLibrary();
       const savedSlug=projects.find(item=>item.id===selectedProjectId)?.slug;
@@ -1002,12 +1007,10 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       setUploadIsPublic(false);
       setUploadIsCover(false);
       setUploadAcknowledged(false);target.reset();
-      setMessage("Uploaded to the public media library. The project visibility setting controls whether it is listed on the website.");
+      setUploadMessage("Uploaded to the public media library. The project visibility setting controls whether it is listed on the website.");
       await load();
     } catch (error) {
-      setMessage(error instanceof PhotoSizingError ? error.message : error instanceof Error && error.message === "storage_not_configured"
-        ? "Direct upload needs a configured GitHub media connection. You can still attach an approved HTTPS media URL."
-        : "Upload failed. Check the file type, size, and media connection. No upload was confirmed.");
+      setUploadMessage(error instanceof PhotoSizingError ? error.message : uploadFacingError());
     } finally { setSaving(false); }
   };
 
@@ -1054,10 +1057,10 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
     <p className="section-subtitle">Save a draft first. The owner can upload an approved public file, set an image as cover, then publish the project.</p>
     {loading && <p className="section-subtitle">Loading projects…</p>}
     {!loading && <form onSubmit={saveProject}>
-      <h3 style={{ marginTop: 20 }}>Create or update project</h3>
+      <h3 id="admin-project-form" style={{ marginTop: 20 }}>Create or update project</h3>
       <div className="admin-form-grid">
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Project slug
-          <input required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} value={project.slug} onChange={e => setProject({ ...project, slug: e.target.value.toLowerCase() })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
+          <input ref={firstProjectField} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} value={project.slug} onChange={e => setProject({ ...project, slug: e.target.value.toLowerCase() })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Category
           <select required value={project.categorySlug} onChange={e => setProject({ ...project, categorySlug: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}>
@@ -1073,7 +1076,11 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Cover image HTTPS URL (required to publish)
           <input required={project.status==="published"} type="url" value={project.coverImageUrl} onChange={e => setProject({ ...project, coverImageUrl: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
-        <MediaLibraryPicker kind="image" disabled={saving} onSelect={url => setProject(old => ({...old,coverImageUrl:url}))} />
+        {canPublish ? <details className="project-cover-picker" open={showCoverPicker} onToggle={e=>setShowCoverPicker(e.currentTarget.open)}>
+          <summary onClick={e=>{if(coverUploading)e.preventDefault();}}>Upload or reuse a cover photo</summary>
+          {showCoverPicker && <StudioAssetField kind="hero" label="Project cover photo" value={project.coverImageUrl}
+            onChange={url=>setProject(old=>({...old,coverImageUrl:url}))} onBusy={setCoverUploading} disabled={saving} />}
+        </details> : <MediaLibraryPicker kind="image" disabled={saving} onSelect={url => setProject(old => ({...old,coverImageUrl:url}))} />}
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Status
           <select disabled={!canPublish} value={project.status} onChange={e => setProject({ ...project, status: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}><option value="draft">Draft</option><option value="published" disabled={!canPublish}>Published</option></select>
         </label>
@@ -1091,7 +1098,9 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}><input type="checkbox" checked={project.isFeatured} onChange={e => setProject({ ...project, isFeatured: e.target.checked })}/> Feature this project</label>
       </div>
-      <button className="button button-gold" type="submit" disabled={saving || categories.length === 0 || (!canPublish && project.status === "published")} style={{ marginTop: 18 }}>{saving ? "Saving…" : "Save project"}</button>
+      <button className="button button-gold" type="submit" disabled={saving || coverUploading || categories.length === 0 || (!canPublish && project.status === "published")} style={{ marginTop: 18 }}>{saving ? "Saving…" : project.status === "draft" ? "Save project draft" : "Save and publish project"}</button>
+      {message && <p className="form-notice" role="status">{message}</p>}
+      {selectedProjectId && <a className="text-link" href="#project-file-upload">Go to project file upload <ArrowRight size={14}/></a>}
     </form>}
     <div style={{ marginTop: 28 }}>
       <h3>Existing projects</h3>
@@ -1133,13 +1142,14 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         onSelect={url => setMediaForm(old => ({...old,previewUrl:url}))} />
       <button className="button button-outline" type="submit" disabled={saving || !selectedProjectId} style={{ marginTop: 18 }}>Add media URL</button>
     </form>
-    <section id="asset-upload" className="asset-upload-card">
+    <section id="project-file-upload" className="asset-upload-card">
     <h3>Upload to the media library</h3>
     <p>{selectedProjectId?("Project: "+(projects.find(item=>item.id===selectedProjectId)?.title_en||projects.find(item=>item.id===selectedProjectId)?.slug||"selected project")):"Save a draft project above, then upload its first image or video."}</p>
+    {!selectedProjectId && !loading && <button className="button button-outline" type="button" onClick={()=>firstProjectField.current?.focus()}>Start a project draft</button>}
     {!canPublish&&<p>Direct public uploads are owner-only. Editors can attach approved hosted URLs to drafts.</p>}
     {canPublish&&storage==="checking"&&<p role="status">Checking the GitHub media connection…</p>}
     {canPublish&&storage==="unavailable"&&<p className="form-notice" role="status">Direct file upload is not available. Use Add media URL above for an approved public file.</p>}
-    {canPublish&&storage==="configured"&&<form onSubmit={uploadMedia}>
+    {canPublish&&storage==="configured"&&selectedProjectId&&<form onSubmit={uploadMedia}>
       <p className="form-notice"><strong>Uploaded files are public.</strong> Keeping an item in draft hides it on this website, not at its direct URL. Only upload media you have permission to publish. JPEG, PNG, WebP, GIF, MP4 or WebM; max 20 MiB.</p>
       <div className="media-workbench-layout project-media-picker">
         <figure className="media-workbench-preview">
@@ -1151,7 +1161,15 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         </figure>
         <div className="media-workbench">
           <label className="media-picker"><UploadCloud size={22} aria-hidden="true" /><span>{uploadFile ? "Choose a different file" : "Choose file"}</span>
-            <input type="file" disabled={saving || !selectedProjectId} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);uploadPhotoSize.clear();setUploadAcknowledged(false);setUploadIsCover(false);setUploadIsPublic(false);}} />
+            <input type="file" disabled={saving || !selectedProjectId} accept={acceptFiles(allUploadTypes)} onChange={e => {
+              const candidate=e.target.files?.[0];
+              const next=candidate ? normalizeUploadFile(candidate) : null;
+              const valid=next && next.size>0 && next.size<=maxUploadBytes && allUploadTypes.includes(next.type);
+              setUploadFile(valid ? next : null);
+              setUploadMessage(next && !valid ? uploadFacingError(next.size>maxUploadBytes ? "file_too_large" : "unsupported_media_type") : "");
+              if(!valid)e.target.value="";
+              uploadPhotoSize.clear();setUploadAcknowledged(false);setUploadIsCover(false);setUploadIsPublic(false);
+            }} />
           </label>
           {uploadFile && <p className="media-picked">{uploadFile.name} · {(uploadFile.size / (1024 * 1024)).toFixed(2)} MiB</p>}
         </div>
@@ -1176,6 +1194,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       </div>
       <button className="button button-gold" type="submit" disabled={saving || !uploadFile || !selectedProjectId || !uploadAcknowledged || uploadPhotoSize.invalid}>{saving ? "Uploading…" : "Upload public file"}</button>
     </form>}
+    {uploadMessage && <p className="form-notice" role="status">{uploadMessage}</p>}
     </section>
     <div style={{ marginTop: 28 }}>
       <h3>Media items</h3>
@@ -1437,13 +1456,7 @@ function AdminVisualAssets({canPublish}:{canPublish:boolean}) {
   const blocked=loading || busy || uploading || unavailable;
   return <section className="service-card studio-content-editor">
     <p className="eyebrow"><span/> MEDIA BY PLACEMENT</p><h2>Website assets</h2>
-    <p className="section-subtitle">Replace category tiles, sample gallery photos, reel thumbnails, studio photos and the logo or tab icon. Uploads go to public GitHub. The website only changes when you publish this slot.</p>
-    <div className="site-assets-shortcuts">
-      <a className="text-link" href="#admin-home-content">Homepage cover <ArrowRight size={14}/></a>
-      <a className="text-link" href="#admin-page-content">Page covers <ArrowRight size={14}/></a>
-      <a className="text-link" href="#admin-reels-content">Reel videos <ArrowRight size={14}/></a>
-      <a className="text-link" href="#asset-upload">Project photos and videos <ArrowRight size={14}/></a>
-    </div>
+    <p className="section-subtitle">Pick a photo placement below to replace a category tile, sample photo, reel thumbnail, studio image, or logo. Covers and video files have their own uploaders.</p>
     {loading ? <p role="status">Loading assets…</p> : unavailable ? <div><p role="status">The asset settings are not available. Your live media has not changed.</p><button className="button button-outline" type="button" onClick={()=>void load()}>Try again</button></div> : <>
       <div className="site-asset-selector">
         <label>Choose an asset
@@ -1455,6 +1468,7 @@ function AdminVisualAssets({canPublish}:{canPublish:boolean}) {
         </label>
         <span className="admin-status-chip" data-tone={dirty||waiting?"neutral":"ready"}>{dirty?"Unsaved changes":waiting?"Draft ready":published[id]?.url?"Custom live":"Using default"}</span>
       </div>
+      {canPublish && <p className="section-subtitle">1. Choose and upload the image. 2. Save the asset draft. 3. Preview and publish it. GitHub files are public as soon as they upload.</p>}
       {slot.group==="Sample gallery cards" && <p className="section-subtitle">Sample cards stay labelled as samples. To publish a client project, use Portfolio media.</p>}
       {slot.id==="about-portrait" && <p className="section-subtitle">This replaces the default image. An About page cover published in Site pages still takes priority.</p>}
       {!canPublish && <p className="section-subtitle">Only the owner can replace and publish website assets.</p>}
@@ -1473,6 +1487,12 @@ function AdminVisualAssets({canPublish}:{canPublish:boolean}) {
       </div>
       {message && <p className="form-notice" role="status">{message}</p>}
     </>}
+    <div className="site-assets-shortcuts">
+      <a className="text-link" href="#admin-home-content">Homepage cover <ArrowRight size={14}/></a>
+      <a className="text-link" href="#admin-page-content">Page covers <ArrowRight size={14}/></a>
+      <a className="text-link" href="#admin-reels-content">Reel videos <ArrowRight size={14}/></a>
+      <a className="text-link" href="#asset-upload">Project photos and videos <ArrowRight size={14}/></a>
+    </div>
   </section>;
 }
 
@@ -1488,7 +1508,8 @@ const adminPanels = [
 type AdminPanelId = (typeof adminPanels)[number][0];
 function activeAdminPanel(): AdminPanelId {
   const hash = window.location.hash.slice(1);
-  if (hash === "admin-reels-content") return "admin-page-content";
+  if (hash === "admin-reels-content" || hash === "page-draft-actions") return "admin-page-content";
+  if (hash === "project-file-upload") return "asset-upload";
   return adminPanels.find(([id]) => id === hash)?.[0] ?? "admin-home-content";
 }
 
@@ -1502,7 +1523,8 @@ function AdminDashboardPage() {
       setVisited(old => old.includes(next) ? old : [...old, next]);
     };
     window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    return () => { window.removeEventListener("hashchange", update); window.removeEventListener("popstate", update); };
   }, []);
   const [state, setState] = useState<"loading" | "authenticated" | "unauthenticated" | "error">("loading");
   const [email, setEmail] = useState("");
@@ -1619,8 +1641,8 @@ function AdminDashboardPage() {
       <div className="admin-studio-panels">
       {visited.includes("admin-home-content") && <section aria-labelledby="nav-admin-home-content" hidden={panel !== "admin-home-content"}><AdminHomeContentEditor canPublish={adminRole === "owner"} /></section>}
       {visited.includes("admin-page-content") && <section id="admin-page-content" aria-labelledby="nav-admin-page-content" hidden={panel !== "admin-page-content"}><AdminSecondaryContentEditor canPublish={adminRole === "owner"} /></section>}
-      {visited.includes("admin-site-assets") && <section aria-labelledby="nav-admin-site-assets" hidden={panel !== "admin-site-assets"}><AdminVisualAssets canPublish={adminRole === "owner"} /></section>}
-      {visited.includes("asset-upload") && <section aria-labelledby="nav-asset-upload" hidden={panel !== "asset-upload"}><AdminPortfolioManager canPublish={adminRole === "owner"} /></section>}
+      {visited.includes("admin-site-assets") && <section id="admin-site-assets" aria-labelledby="nav-admin-site-assets" hidden={panel !== "admin-site-assets"}><AdminVisualAssets canPublish={adminRole === "owner"} /></section>}
+      {visited.includes("asset-upload") && <section id="asset-upload" aria-labelledby="nav-asset-upload" hidden={panel !== "asset-upload"}><AdminPortfolioManager canPublish={adminRole === "owner"} /></section>}
       {visited.includes("admin-bookings") && <section aria-labelledby="nav-admin-bookings" hidden={panel !== "admin-bookings"}><AdminBookingManager /></section>}
       {visited.includes("admin-enquiries") && <section id="admin-enquiries" aria-labelledby="nav-admin-enquiries" hidden={panel !== "admin-enquiries"} className="admin-content-surface">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
