@@ -1,4 +1,4 @@
-import { listReusableMedia } from "./media-library.ts";
+import { listReusableMedia, reusableSavedMedia } from "./media-library.ts";
 import { assetSlots, type AssetReplacement } from "../src/assetSlots.ts";
 
 interface D1Result<T = unknown> {
@@ -1553,11 +1553,21 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     if (!env.DB) return json({ error: "database_not_configured" }, 503);
     const admin = await currentAdmin(request, env);
     if (!admin) return json({ error: "unauthorized" }, 401);
-    if (!env.MEDIA_GITHUB_TOKEN) return json({ error: "media_storage_not_configured" }, 503);
     try {
-      return json({ items: await listReusableMedia(env.MEDIA_GITHUB_TOKEN) });
+      return json({ items: await listReusableMedia(env.MEDIA_GITHUB_TOKEN), source: "github" });
     } catch {
-      return json({ error: "media_library_unavailable" }, 503);
+      // The saved-media listing is read-only and only emits validated, pinned
+      // URLs from our public repo. One missing legacy table must not break it.
+      const queries = [
+        "SELECT cover_image_url AS url FROM projects ORDER BY updated_at DESC LIMIT 250",
+        "SELECT preview_url AS url FROM project_media ORDER BY created_at DESC LIMIT 750",
+        "SELECT j.value AS url FROM site_content c, json_each(CASE WHEN json_valid(c.draft_json) THEN c.draft_json ELSE '{}' END) j WHERE j.key IN ('heroImageUrl','pageCoverUrl','videoUrl','reel1Url','reel2Url','reel3Url','reel4Url') UNION SELECT j.value AS url FROM site_content c, json_each(CASE WHEN json_valid(c.published_json) THEN c.published_json ELSE '{}' END) j WHERE j.key IN ('heroImageUrl','pageCoverUrl','videoUrl','reel1Url','reel2Url','reel3Url','reel4Url') LIMIT 160",
+        "SELECT json_extract(CASE WHEN json_valid(setting_value) THEN setting_value ELSE '{}' END,'$.url') AS url FROM site_settings WHERE substr(setting_key,1,11) = 'cms.visual.' ORDER BY updated_at DESC LIMIT 150",
+      ];
+      const db = env.DB;
+      const found = await Promise.allSettled(queries.map(async sql=>db.prepare(sql).all<{url:unknown}>()));
+      const items = reusableSavedMedia(found.flatMap(value=>value.status==="fulfilled" ? (value.value.results ?? []).map(row=>row.url) : []));
+      return items.length ? json({items, source:"saved"}) : json({error:"media_library_unavailable"},503);
     }
   }
 
