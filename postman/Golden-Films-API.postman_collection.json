@@ -14,6 +14,27 @@
   ],
   "item": [
     {
+      "name": "Media library is private",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "header": [{ "key": "Cookie", "value": "" }],
+        "url": "{{baseUrl}}/api/admin/media-library",
+        "description": "Requires a signed-in admin to list existing repository files. Does not upload, publish or download file bytes."
+      },
+      "protocolProfileBehavior": { "disableCookies": true },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('anonymous listing returns 401', () => pm.response.to.have.status(401));",
+            "pm.test('response is not cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+          ]
+        }
+      }]
+    },
+    {
       "name": "Health check",
       "request": {
         "method": "GET",

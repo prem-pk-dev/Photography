@@ -1,3 +1,4 @@
+import { listReusableMedia } from "./media-library.ts";
 import { assetSlots, type AssetReplacement } from "../src/assetSlots.ts";
 
 interface D1Result<T = unknown> {
@@ -1535,6 +1536,18 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     }
   }
 
+
+  if (url.pathname === "/api/admin/media-library" && request.method === "GET") {
+    if (!env.DB) return json({ error: "database_not_configured" }, 503);
+    const admin = await currentAdmin(request, env);
+    if (!admin) return json({ error: "unauthorized" }, 401);
+    if (!env.MEDIA_GITHUB_TOKEN) return json({ error: "media_storage_not_configured" }, 503);
+    try {
+      return json({ items: await listReusableMedia(env.MEDIA_GITHUB_TOKEN) });
+    } catch {
+      return json({ error: "media_library_unavailable" }, 503);
+    }
+  }
 
   if (url.pathname === "/api/admin/projects/media/upload" && request.method === "POST") {
     if (!env.DB) return json({ error: "database_not_configured" }, 503);

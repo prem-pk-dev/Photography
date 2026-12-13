@@ -1,3 +1,4 @@
+import { MediaLibraryPicker, invalidateMediaLibrary } from "./MediaLibraryPicker";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
 import {createSizedPhoto,PhotoSizingError,maxUploadBytes} from "./photoSizing";
@@ -273,6 +274,7 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
           data.error === "file_signature_mismatch" || data.error === "unsupported_media_type" ? "This file is not a supported image or video." : "Upload did not finish. Try again.");
         return;
       }
+      invalidateMediaLibrary();
       onChange(data.previewUrl);
       setUploaded(true);
       setFile(null); setAck(false); photoSize.clear();
@@ -310,6 +312,12 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
         {message && !(uploaded && draftState && message.startsWith("Uploaded to GitHub. ")) && <p className={"media-feedback" + (uploaded && message.startsWith("Uploaded") ? " is-success" : "")} role="status">
           {uploaded && message.startsWith("Uploaded") && <CheckCircle2 size={17} aria-hidden="true" />}{message}
         </p>}
+        <MediaLibraryPicker kind={kind === "hero" ? "image" : "video"} disabled={disabled || working} onSelect={url => {
+          selectFile(null);
+          if (fileInput.current) fileInput.current.value = "";
+          setUploaded(false); onChange(url);
+          setMessage("Existing file linked. Save this change when ready. No upload was made.");
+        }} />
         <details className="media-link-settings">
           <summary>Use a direct link</summary>
           <label>Direct media URL<input type="url" maxLength={500} value={value} onChange={e => { setUploaded(false); setMessage(""); onChange(e.target.value); }} placeholder="Paste an approved media link" /></label>
@@ -980,6 +988,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         if (data.error === "media_storage_not_configured") throw new Error("storage_not_configured");
         throw new Error(data.error || "upload_failed");
       }
+      invalidateMediaLibrary();
       const savedSlug=projects.find(item=>item.id===selectedProjectId)?.slug;
       if(data.isCover&&data.previewUrl&&savedSlug){const cover=data.previewUrl;setProject(old=>old.slug===savedSlug?{...old,coverImageUrl:cover}:old);}
       if (data.previewUrl) setLinkedProjectMedia({ url: data.previewUrl, video: videoUpload, projectId: selectedProjectId });
@@ -1060,6 +1069,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Cover image HTTPS URL (required to publish)
           <input required={project.status==="published"} type="url" value={project.coverImageUrl} onChange={e => setProject({ ...project, coverImageUrl: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
+        <MediaLibraryPicker kind="image" disabled={saving} onSelect={url => setProject(old => ({...old,coverImageUrl:url}))} />
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Status
           <select disabled={!canPublish} value={project.status} onChange={e => setProject({ ...project, status: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }}><option value="draft">Draft</option><option value="published" disabled={!canPublish}>Published</option></select>
         </label>
@@ -1115,6 +1125,8 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         </label>
         <label className="admin-check-row"><input type="checkbox" disabled={!canPublish} checked={mediaForm.isPublic} onChange={e => setMediaForm({ ...mediaForm, isPublic: e.target.checked })}/><span>Publish this media</span></label>
       </div>
+      <MediaLibraryPicker key={mediaForm.mediaType} kind={mediaForm.mediaType === "video" ? "video" : "image"} disabled={saving || !selectedProjectId}
+        onSelect={url => setMediaForm(old => ({...old,previewUrl:url}))} />
       <button className="button button-outline" type="submit" disabled={saving || !selectedProjectId} style={{ marginTop: 18 }}>Add media URL</button>
     </form>
     <section id="asset-upload" className="asset-upload-card">
