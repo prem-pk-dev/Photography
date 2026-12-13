@@ -223,9 +223,10 @@
   @media (hover:hover) {
     .route-contact .contact-channels > a:hover > svg {transform:translateX(3px);}
   }
-  @supports (animation-timeline:view()) and (animation-range:entry 0% cover 42%) {
+  @supports (view-timeline-name:--studio-photo-view) and (animation-range:entry 0% cover 42%) {
+    .public-shell :is(.project-image,.category-image) {view-timeline-name:--studio-photo-view;}
     .public-shell :is(.project-image,.category-image):not(:hover,:focus-visible)::after {
-      animation:studio-frame-exposure linear both;animation-timeline:view();
+      animation:studio-frame-exposure linear both;animation-timeline:--studio-photo-view;
       animation-range:entry 0% cover 42%;
     }
     .route-contact .contact-channels > a:not(:focus-visible) {
