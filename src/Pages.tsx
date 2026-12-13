@@ -10,6 +10,7 @@ import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath, bookingStatus, slotDateLabel, slotTimeLabel, studioDate } from "./bookingUi";
 import { Showreel } from "./Showreel";
+import { ServiceMotif } from "./ServiceMotif";
 
 function getSiteLanguage(): "en" | "hi" {
   return new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en";
@@ -670,15 +671,15 @@ function ServicesContentPage() {
   const content = usePublishedPageContent("services");
   const language = getSiteLanguage();
   const offers = language === "hi" ? [
-    { Icon: Camera, title: "फोटोग्राफी", description: "शादी, प्री-वेडिंग, पोर्ट्रेट, कार्यक्रम, फैशन और उत्पादों की फोटोग्राफी।", details: ["कहानी के अनुसार कवरेज और शॉट प्लानिंग","पोर्ट्रेट, बारीकियाँ और स्वाभाविक पल","संपादित हाई-रिज़ॉल्यूशन तस्वीरों का चयन"], fit:"लोग, समारोह, उत्पाद और ब्रांड" },
-    { Icon: Film, title: "वीडियोग्राफी", description: "सिनेमैटिक वेडिंग फिल्में, कार्यक्रम और ब्रांड की कहानियाँ।", details: ["कवरेज प्लान और महत्वपूर्ण पल","कहानी पर केंद्रित वीडियो रिकॉर्डिंग","एडिटिंग के लिए व्यवस्थित मीडिया"], fit:"कार्यक्रम, समारोह और प्रचार सामग्री" },
-    { Icon: WandSparkles, title: "फोटो एडिटिंग", description: "रीटचिंग, रंग सुधार और क्रिएटिव फिनिशिंग।", details: ["एक्सपोज़र और रंगों में एकरूपता","ध्यानपूर्वक पोर्ट्रेट रीटचिंग","उपयोग के अनुसार एक्सपोर्ट आकार"], fit:"फोटोग्राफर, क्रिएटर और व्यवसाय" },
-    { Icon: Clapperboard, title: "वीडियो एडिटिंग", description: "सिनेमैटिक कट, कलर ग्रेडिंग, रील्स और छोटे वीडियो।", details: ["कहानी के अनुसार कट और गति","रंग और ऑडियो में सुधार","सोशल मीडिया, वेब और प्रेज़ेंटेशन के लिए एक्सपोर्ट"], fit:"क्रिएटर, कार्यक्रम और ब्रांड संचार" }
+    { id: "photography", Icon: Camera, title: "फोटोग्राफी", description: "शादी, प्री-वेडिंग, पोर्ट्रेट, कार्यक्रम, फैशन और उत्पादों की फोटोग्राफी।", details: ["कहानी के अनुसार कवरेज और शॉट प्लानिंग","पोर्ट्रेट, बारीकियाँ और स्वाभाविक पल","संपादित हाई-रिज़ॉल्यूशन तस्वीरों का चयन"], fit:"लोग, समारोह, उत्पाद और ब्रांड" },
+    { id: "videography", Icon: Film, title: "वीडियोग्राफी", description: "सिनेमैटिक वेडिंग फिल्में, कार्यक्रम और ब्रांड की कहानियाँ।", details: ["कवरेज प्लान और महत्वपूर्ण पल","कहानी पर केंद्रित वीडियो रिकॉर्डिंग","एडिटिंग के लिए व्यवस्थित मीडिया"], fit:"कार्यक्रम, समारोह और प्रचार सामग्री" },
+    { id: "photo-editing", Icon: WandSparkles, title: "फोटो एडिटिंग", description: "रीटचिंग, रंग सुधार और क्रिएटिव फिनिशिंग।", details: ["एक्सपोज़र और रंगों में एकरूपता","ध्यानपूर्वक पोर्ट्रेट रीटचिंग","उपयोग के अनुसार एक्सपोर्ट आकार"], fit:"फोटोग्राफर, क्रिएटर और व्यवसाय" },
+    { id: "video-editing", Icon: Clapperboard, title: "वीडियो एडिटिंग", description: "सिनेमैटिक कट, कलर ग्रेडिंग, रील्स और छोटे वीडियो।", details: ["कहानी के अनुसार कट और गति","रंग और ऑडियो में सुधार","सोशल मीडिया, वेब और प्रेज़ेंटेशन के लिए एक्सपोर्ट"], fit:"क्रिएटर, कार्यक्रम और ब्रांड संचार" }
   ] : [
-    { Icon: Camera, title: "Photography", description: "Weddings, pre-weddings, portraits, events, fashion and products.", details: ["Story-led coverage and shot planning","Portraits, details and candid moments","Edited high-resolution image selection"], fit:"People, celebrations, products and brands" },
-    { Icon: Film, title: "Videography", description: "Cinematic wedding films, events and brand stories.", details: ["Coverage plan and key moments","Story-focused footage capture","Edit-ready organised media"], fit:"Events, celebrations and promotional stories" },
-    { Icon: WandSparkles, title: "Photo editing", description: "Retouching, colour correction and creative finishing.", details: ["Exposure and colour consistency","Careful portrait retouching","Export sizes matched to usage"], fit:"Photographers, creators and businesses" },
-    { Icon: Clapperboard, title: "Video editing", description: "Cinematic cuts, colour grading, reels and short-form edits.", details: ["Story assembly and pacing","Colour and audio refinement","Social, web and presentation exports"], fit:"Creators, events and brand communications" }
+    { id: "photography", Icon: Camera, title: "Photography", description: "Weddings, pre-weddings, portraits, events, fashion and products.", details: ["Story-led coverage and shot planning","Portraits, details and candid moments","Edited high-resolution image selection"], fit:"People, celebrations, products and brands" },
+    { id: "videography", Icon: Film, title: "Videography", description: "Cinematic wedding films, events and brand stories.", details: ["Coverage plan and key moments","Story-focused footage capture","Edit-ready organised media"], fit:"Events, celebrations and promotional stories" },
+    { id: "photo-editing", Icon: WandSparkles, title: "Photo editing", description: "Retouching, colour correction and creative finishing.", details: ["Exposure and colour consistency","Careful portrait retouching","Export sizes matched to usage"], fit:"Photographers, creators and businesses" },
+    { id: "video-editing", Icon: Clapperboard, title: "Video editing", description: "Cinematic cuts, colour grading, reels and short-form edits.", details: ["Story assembly and pacing","Colour and audio refinement","Social, web and presentation exports"], fit:"Creators, events and brand communications" }
   ];
   const process = language === "hi" ? [
     ["01","समझना","आपके लक्ष्य, तारीख, दर्शकों और पसंदीदा शैली पर चर्चा।"],
@@ -719,7 +720,32 @@ function ServicesContentPage() {
   return <SiteFrame eyebrow="WHAT WE CREATE" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "हमारी क्रिएटिव सेवाएँ" : "Creative Services")}>
     <PublishedPageCover content={content} language={language} />
     <p className="section-subtitle">{(language === "hi" ? content.introHi : content.introEn) || (language === "hi" ? "खास पलों और ब्रांड्स के लिए फोटोग्राफी, फिल्ममेकिंग और एडिटिंग। हर सेवा के दायरे, प्रक्रिया और डिलीवरी के बारे में जानें।" : "Photography, filmmaking and editing for meaningful moments and brands. Explore the scope, process and deliverables for each service.")}</p>
-    <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "सेवाओं की सूची" : "SERVICE MENU"}</p><h2>{language === "hi" ? "आप किस तरह की कहानी बनाना चाहते हैं?" : "Choose the kind of story you need."}</h2><div className="services-grid edition-service-menu">{offers.map(({Icon,title,description,details,fit})=><article className="service-card" key={title}><span className="service-icon large"><Icon size={25}/></span><h2>{title}</h2><p>{description}</p><p><strong>{language === "hi" ? "उपयुक्त:" : "Best for:"}</strong> {fit}</p><ul>{details.map(d=><li key={d}>{d}</li>)}</ul><a className="text-link" href={localizedPath("/contact?service=" + encodeURIComponent(title), language)}>{language === "hi" ? "इस सेवा के बारे में पूछें" : "Ask about this service"} <ArrowRight size={15}/></a></article>)}</div></section>
+    <section className="page-section" aria-labelledby="service-menu-heading">
+      <p className="eyebrow"><span />{language === "hi" ? "सेवाओं की सूची" : "SERVICE MENU"}</p>
+      <h2 id="service-menu-heading">{language === "hi" ? "आप किस तरह की कहानी बनाना चाहते हैं?" : "Choose the kind of story you need."}</h2>
+      <div className="edition-service-menu">
+        {offers.map(({id, Icon, title, description, details, fit}, index) =>
+          <article className="service-offer" data-service={id} aria-labelledby={id + "-title"} key={id}>
+            <div className="service-offer-art" aria-hidden="true">
+              <span className="service-offer-icon"><Icon size={19} strokeWidth={1.55} /></span>
+              <span className="service-offer-index">0{index + 1}</span>
+              <ServiceMotif service={id} />
+            </div>
+            <div className="service-offer-body">
+              <h3 id={id + "-title"}>{title}</h3>
+              <p>{description}</p>
+              <details className="service-offer-details">
+                <summary>{language === "hi" ? "इस सेवा में क्या शामिल है" : "What’s included"}<ChevronDown size={16} aria-hidden="true" /></summary>
+                <p><strong>{language === "hi" ? "उपयुक्त:" : "Best for:"}</strong> {fit}</p>
+                <ul>{details.map(detail => <li key={detail}>{detail}</li>)}</ul>
+              </details>
+              <a className="service-offer-link" href={localizedPath("/contact/?service=" + id + "#enquiry", language)}>
+                {language === "hi" ? "इस सेवा के बारे में पूछें" : "Ask about this service"}<ArrowRight size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </article>)}
+      </div>
+    </section>
     <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "हमारी प्रक्रिया" : "OUR PROCESS"}</p><h2>{language === "hi" ? "सरल, सहयोगी और स्पष्ट।" : "Simple, collaborative and clear."}</h2><div className="services-grid edition-timeline">{process.map(([n,t,d])=><article className="service-card" key={n}><p className="eyebrow">{n}</p><h3>{t}</h3><p>{d}</p></article>)}</div></section>
     <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "आपको क्या मिलेगा" : "DELIVERABLES"}</p><h2>{language === "hi" ? "काम शुरू करने से पहले डिलीवरी स्पष्ट रखें।" : "Know what you are commissioning."}</h2><div className="services-grid">{deliverables.map(([t,d])=><article className="service-card" key={t}><h3>{t}</h3><p>{d}</p></article>)}</div><p className="section-subtitle">{language === "hi" ? "काम शुरू होने से पहले प्रोजेक्ट कोट में मात्रा, समय-सीमा, उपयोग के अधिकार और संशोधन के दौर स्पष्ट किए जाएँगे।" : "Exact quantities, turnaround, usage rights and revision rounds are confirmed in the project quote before work begins."}</p></section>
     <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "अपने काम की जानकारी तैयार करें" : "PREPARING YOUR BRIEF"}</p><h2>{language === "hi" ? "बेहतर योजना के लिए ये विवरण साझा करें।" : "Details that help us plan well."}</h2><div className="categories-footnote">{language === "hi" ? "तारीख और स्थान, कार्यक्रम का समय, संदर्भ तस्वीरें, दर्शक, डिलीवरी की समय-सीमा, पसंदीदा फ़ॉर्मेट और अनुमानित बजट बताएँ। केवल एडिटिंग के लिए उपलब्ध सोर्स फाइलों और अंतिम प्लेटफ़ॉर्म की जानकारी दें।" : "Share the date and location, event schedule, reference images, intended audience, delivery deadline, preferred formats and approximate budget. For editing-only work, explain what source files are available and the intended final platform."}</div></section>
@@ -751,6 +777,11 @@ function ContactContentPage() {
   const requestedService = new URLSearchParams(window.location.search).get("service") || "";
   const normalizedRequestedService = requestedService.trim().toLowerCase();
   const [service, setService] = useState(allowedServices.find(item => item.value === normalizedRequestedService || item.label.toLowerCase() === normalizedRequestedService)?.value || "");
+  useEffect(() => {
+    if (window.location.hash !== "#enquiry") return;
+    const frame = requestAnimationFrame(() => document.getElementById("enquiry")?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState("");
   const submit = async (event: FormEvent<HTMLFormElement>) => {
