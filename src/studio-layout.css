@@ -169,3 +169,18 @@
   }
   .site-shell :is(.button,.service-card):hover,.site-shell :is(.project-card,.category-card):hover img {transform:none;}
 }
+
+/* Use the full studio lockup only in the booking title, not the shared header. */
+.route-book .studio-masthead-mark.booking-studio-logo {
+  display:grid; place-items:center; inline-size:clamp(110px,12vw,154px); min-width:0;
+  padding:7px; border:1px solid #bd924d9c; border-radius:12px; background:#24191f;
+}
+.booking-studio-logo img { display:block; inline-size:100%; block-size:auto; aspect-ratio:320/289; object-fit:contain; }
+@media(max-width:700px) {
+  .route-book .edition-page-title { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .route-book .edition-page-title .eyebrow { grid-column:1; }
+  .route-book .edition-page-title h1 { grid-column:1/-1; }
+  .route-book .studio-masthead-mark.booking-studio-logo {
+    grid-area:1 / 2; inline-size:clamp(96px,23vw,110px); padding:5px;
+  }
+}

@@ -1,6 +1,8 @@
 import {categories, projects} from "./data.ts";
 import {reels} from "./reels.ts";
 
+export const bookingStudioLogo = "/brand/golden-films-studio-lockup.webp";
+
 export const defaultBrandLogo = "/brand/golden-films-camera.webp";
 
 export const defaultBrandFavicon = "/favicon.ico";
@@ -19,6 +21,7 @@ export const assetSlots: AssetSlot[] = [
   {id:"home-about-photo",label:"Homepage studio strip",fallback:homeAboutPhoto,group:"Studio photography",path:"/#about"},
   {id:"about-portrait",label:"About page default photo",fallback:categories[7].image,group:"Studio photography",path:"/about/"},
   {id:"brand-logo",label:"Header and footer logo mark",fallback:defaultBrandLogo,group:"Brand",path:"/"},
+  {id:"booking-studio-logo",label:"Booking title logo",fallback:bookingStudioLogo,group:"Brand",path:"/book/"},
   {id:"brand-favicon",label:"Browser tab icon",fallback:defaultBrandFavicon,group:"Brand",path:"/"},
 ];
 
