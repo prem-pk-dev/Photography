@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X } from "lucide-react";
+import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X, House, Layers3, CalendarDays, Inbox, Settings2, History, ChevronDown, CircleAlert, Check, ExternalLink } from "lucide-react";
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
@@ -35,7 +35,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   } as Record<string, string>)[eyebrow] || eyebrow : eyebrow;
   const current = window.location.pathname.replace(/\/$/, "") || "/";
   const publicPage = !["/admin", "/login", "/register"].includes(current);
-  return <div className={publicPage ? `site-shell public-shell route-${current.replace(/^\//, "").replace(/[^a-z-]/g, "")}` : "site-shell admin-shell"}>
+  return <div className={publicPage ? `site-shell public-shell route-${current.replace(/^\//, "").replace(/[^a-z-]/g, "")}` : `site-shell admin-shell${current === "/admin" ? " admin-dashboard-shell" : ""}`}>
     <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
     {publicPage ? <header className="site-header">
       <a className="brand" href={localizedPath("/", language)} aria-label={language === "hi" ? "गोल्डन फिल्म्स होम" : "Golden Films home"}>
@@ -60,15 +60,15 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
         <a className="button button-gold header-cta" href={localizedPath(publicPage && current !== "/book" ? bookingPath : availabilityPath, language)}>{language === "hi" ? (publicPage && current !== "/book" ? "स्लॉट देखें" : "पूछताछ करें") : (publicPage && current !== "/book" ? "Check dates" : "Enquire")} <ArrowRight size={15} /></a>
       </div>
     </header> : <header className="admin-topbar">
-      <a className="brand" href="/admin/"><span className="brand-mark"><Aperture size={23} aria-hidden="true" /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>STUDIO ADMIN</small></span></a>
-      <a className="button button-outline" href={localizedPath("/", language)}>{language === "hi" ? "वेबसाइट देखें" : "View site"}<ArrowRight size={15} aria-hidden="true" /></a>
+      <a className="brand" href="/admin/"><span className="brand-mark"><Aperture size={23} aria-hidden="true" /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>STUDIO CONSOLE</small></span></a>
+      <a className="button button-outline" href={localizedPath("/", language)}>{language === "hi" ? "वेबसाइट देखें" : "View site"}<ExternalLink size={15} aria-hidden="true" /></a>
     </header>}
     {params.get("preview") === "1" && <div className="demo-banner">{language === "hi" ? "ड्राफ़्ट प्रीव्यू — अप्रकाशित पेज सामग्री" : "Draft preview — unpublished page content"}</div>}
     <main id="main-content" tabIndex={-1} className="section-wrap inner-page">
       <div className="edition-page-title"><p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1></div>{children}
-      <p style={{ marginTop: 48 }}><a className="button button-outline" href={localizedPath("/", language)}><ArrowLeft size={16} />{language === "hi" ? "होम पर वापस जाएँ" : "Back to Home"}</a></p>
+      {current !== "/admin" && <p style={{ marginTop: 48 }}><a className="button button-outline" href={localizedPath("/", language)}><ArrowLeft size={16} />{language === "hi" ? "होम पर वापस जाएँ" : "Back to Home"}</a></p>}
     </main>
-    <footer className="section-wrap" style={{ paddingTop: 24, paddingBottom: 24 }}>GOLDEN FILMS · {language === "hi" ? "फोटोग्राफी · फिल्में · एडिटिंग" : "Photography · Films · Editing"}</footer>
+    {current !== "/admin" && <footer className="section-wrap" style={{ paddingTop: 24, paddingBottom: 24 }}>GOLDEN FILMS · {language === "hi" ? "फोटोग्राफी · फिल्में · एडिटिंग" : "Photography · Films · Editing"}</footer>}
   </div>;
 }
 
@@ -215,16 +215,27 @@ function AdminContentRevisionHistory({ page, onRestored }: {
     finally { setBusyId(""); }
   };
 
-  return <div style={{ marginTop: 24 }}>
-    <h3>Revision history · {page}</h3>
-    {loading && <p className="section-subtitle">Loading revisions…</p>}
-    {!loading && revisions.length === 0 && <p className="section-subtitle">No saved revisions yet.</p>}
-    {revisions.map(revision => <div key={revision.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid #333" }}>
-      <div><strong>{revision.revision_status}</strong><p className="section-subtitle">{revision.created_at}</p></div>
-      <button className="button button-outline" type="button" disabled={Boolean(busyId)} onClick={() => void restore(revision)}>{busyId === revision.id ? "Restoring…" : "Restore as draft"}</button>
-    </div>)}
-    {message && <p role="status" className="form-notice">{message}</p>}
-  </div>;
+  return <details className="admin-history" key={page}>
+    <summary><History size={17} aria-hidden="true" /><span>Revision history <small>· {page}</small></span><span className="admin-history-count">{revisions.length}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+    <div className="admin-history-body">
+      {loading && <p className="section-subtitle">Loading revisions…</p>}
+      {!loading && !message && revisions.length === 0 && <p className="section-subtitle">No saved revisions yet.</p>}
+      <ol className="admin-records">
+        {revisions.map(revision => <li key={revision.id} className="admin-record revision-record">
+          <div><span className="admin-status-chip" data-tone={revision.revision_status === "published" ? "ready" : "neutral"}>{revision.revision_status}</span><AdminTimestamp value={revision.created_at} /></div>
+          <button className="button button-outline" type="button" disabled={Boolean(busyId)} onClick={() => void restore(revision)}>{busyId === revision.id ? "Restoring…" : "Restore as draft"}</button>
+        </li>)}
+      </ol>
+      {message && <p role="status" className="form-notice">{message}</p>}
+    </div>
+  </details>;
+}
+
+function AdminTimestamp({value}: {value: string}) {
+  const canonical = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? value.replace(" ", "T") + "Z" : value;
+  const timestamp = new Date(canonical);
+  if (!Number.isFinite(timestamp.getTime())) return <span className="admin-time">{value}</span>;
+  return <time className="admin-time" dateTime={timestamp.toISOString()} title={timestamp.toISOString()}>{new Intl.DateTimeFormat("en-IN", {day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true,timeZone:"Asia/Kolkata"}).format(timestamp)} IST</time>;
 }
 
 function studioPreviewUrl(value: string, kind: "hero" | "reel"): string {
@@ -1017,7 +1028,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
     {loading && <p className="section-subtitle">Loading projects…</p>}
     {!loading && <form onSubmit={saveProject}>
       <h3 style={{ marginTop: 20 }}>Create or update project</h3>
-      <div className="services-grid" style={{ marginTop: 16 }}>
+      <div className="admin-form-grid">
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Project slug
           <input required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} value={project.slug} onChange={e => setProject({ ...project, slug: e.target.value.toLowerCase() })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
@@ -1088,7 +1099,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Sort order
           <input type="number" min="0" max="10000" value={mediaForm.sortOrder} onChange={e => setMediaForm({ ...mediaForm, sortOrder: e.target.value })} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}><input type="checkbox" disabled={!canPublish} checked={mediaForm.isPublic} onChange={e => setMediaForm({ ...mediaForm, isPublic: e.target.checked })}/> Publish this media</label>
+        <label className="admin-check-row"><input type="checkbox" disabled={!canPublish} checked={mediaForm.isPublic} onChange={e => setMediaForm({ ...mediaForm, isPublic: e.target.checked })}/><span>Publish this media</span></label>
       </div>
       <button className="button button-outline" type="submit" disabled={saving || !selectedProjectId} style={{ marginTop: 18 }}>Add media URL</button>
     </form>
@@ -1110,7 +1121,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         </figure>
         <div className="media-workbench">
           <label className="media-picker"><UploadCloud size={22} aria-hidden="true" /><span>{uploadFile ? "Choose a different file" : "Choose file"}</span>
-            <input type="file" disabled={saving || !selectedProjectId} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);setUploadAcknowledged(false);setUploadIsCover(false);}} />
+            <input type="file" disabled={saving || !selectedProjectId} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);setUploadAcknowledged(false);setUploadIsCover(false);setUploadIsPublic(false);}} />
           </label>
           {uploadFile && <p className="media-picked">{uploadFile.name} · {(uploadFile.size / (1024 * 1024)).toFixed(2)} MiB</p>}
         </div>
@@ -1122,14 +1133,16 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Alt text · Hindi
           <input maxLength={250} value={uploadAltHi} onChange={e => setUploadAltHi(e.target.value)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
         </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-          <input type="checkbox" disabled={!canPublish} checked={uploadIsPublic} onChange={e => setUploadIsPublic(e.target.checked || uploadIsCover)} /> Publish this media
-        </label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-          <input type="checkbox" disabled={!canPublish||videoUpload} checked={uploadIsCover} onChange={e => { setUploadIsCover(e.target.checked); if (e.target.checked) setUploadIsPublic(true); }} /> Use as project cover (image only)
-        </label>
       </div>
-      <label className="asset-consent"><input type="checkbox" checked={uploadAcknowledged} onChange={e=>setUploadAcknowledged(e.target.checked)}/> I have permission to publish this file and understand it will be publicly accessible.</label>
+      <div className="admin-upload-options">
+        <label className="admin-check-row">
+          <input type="checkbox" disabled={!canPublish || !uploadFile || uploadIsCover} checked={uploadIsPublic} onChange={e => setUploadIsPublic(e.target.checked || uploadIsCover)} /><span><strong>Show in portfolio</strong><small>Leave unchecked to keep the item off the website.</small></span>
+        </label>
+        <label className="admin-check-row">
+          <input type="checkbox" disabled={!canPublish||!uploadFile||videoUpload} checked={uploadIsCover} onChange={e => { setUploadIsCover(e.target.checked); if (e.target.checked) setUploadIsPublic(true); }} /><span><strong>Use as project cover</strong><small>Images only. This also turns on portfolio visibility.</small></span>
+        </label>
+        <label className="admin-check-row asset-consent"><input type="checkbox" disabled={!uploadFile} checked={uploadAcknowledged} onChange={e=>setUploadAcknowledged(e.target.checked)}/><span><strong>I have permission to publish this file</strong><small>The direct GitHub link is public, even for a website draft.</small></span></label>
+      </div>
       <button className="button button-gold" type="submit" disabled={saving || !uploadFile || !selectedProjectId || !uploadAcknowledged}>{saving ? "Uploading…" : "Upload public file"}</button>
     </form>}
     </section>
@@ -1154,6 +1167,7 @@ type AuditEvent = { id: string; action: string; target_type: string; target_id: 
 
 function AdminAuditLog() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [visibleCount, setVisibleCount] = useState(8);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const load = async () => {
@@ -1176,13 +1190,17 @@ function AdminAuditLog() {
     {loading && <p className="section-subtitle">Loading audit events…</p>}
     {error && <p role="status" className="form-notice">{error}</p>}
     {!loading && !error && events.length === 0 && <p className="section-subtitle">No audit events recorded yet.</p>}
-    {!loading && events.map(event => <div key={event.id} style={{ padding: "12px 0", borderTop: "1px solid #333" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8 }}>
-        <strong>{event.action.replaceAll("_", " ")}</strong><span className="section-subtitle">{event.created_at}</span>
-      </div>
-      <p className="section-subtitle">{event.admin_email || "System / unknown admin"} · {event.target_type}{event.target_id ? " · " + event.target_id : ""}</p>
-    </div>)}
-    <button type="button" className="button button-outline" onClick={() => void load()} disabled={loading} style={{ marginTop: 16 }}>Refresh audit log</button>
+    {!loading && <ol className="admin-records audit-records">
+      {events.slice(0, visibleCount).map(event => <li key={event.id} className="admin-record audit-record">
+        <span className="admin-event-icon"><History size={14} aria-hidden="true" /></span>
+        <div><strong>{event.action.replaceAll("_", " ")}</strong><p>{event.admin_email || "System / unknown admin"}<br />{event.target_type.replaceAll("_", " ")}{event.target_id ? " · " + event.target_id : ""}</p></div>
+        <AdminTimestamp value={event.created_at} />
+      </li>)}
+    </ol>}
+    <div className="admin-list-actions">
+      {visibleCount < events.length && <button type="button" className="button button-outline" onClick={() => setVisibleCount(count => count + 8)}>Show more activity</button>}
+      <button type="button" className="button button-outline" onClick={() => void load()} disabled={loading}>Refresh audit log</button>
+    </div>
   </section>;
 }
 
@@ -1232,14 +1250,13 @@ function AdminSystemStatus() {
     {loading && <p className="section-subtitle">Checking API and database configuration…</p>}
     {error && <p role="status" className="form-notice">{error}</p>}
     {data && <>
-      <div className="services-grid" style={{ marginTop: 16 }}>
-        {checks.map(([label, ready]) => <article className="service-card" key={label}>
-          <p>{label}</p><h3>{ready ? "Ready" : "Pending"}</h3>
-        </article>)}
-      </div>
-      <p className="section-subtitle">Active admin accounts: {data.adminCount}</p>
+      <div className="admin-health-summary"><span className="admin-status-chip" data-tone={data.blockers.length ? "attention" : "ready"}>{data.blockers.length ? <CircleAlert size={13} aria-hidden="true" /> : <Check size={13} aria-hidden="true" />}{data.blockers.length ? "Review setup" : "Required services configured"}</span><span>{data.adminCount} active {data.adminCount === 1 ? "admin" : "admins"}</span></div>
+      <ul className="admin-records health-records">
+        {checks.map(([label, ready]) => <li className="admin-record health-record" key={label}>
+          <span>{label}</span><span className="admin-status-chip" data-tone={ready ? "ready" : "neutral"}>{ready ? "Ready" : "Pending"}</span>
+        </li>)}
+      </ul>
       {data.blockers.length > 0 && <div style={{ marginTop: 16 }}><h3>Blockers</h3><ul>{data.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul></div>}
-      {data.blockers.length === 0 && <p className="form-notice">Required services are configured.</p>}
     </>}
     <button type="button" className="button button-outline" onClick={() => void load()} disabled={loading} style={{ marginTop: 16 }}>Refresh system status</button>
   </section>;
@@ -1323,8 +1340,8 @@ function AdminUserManager() {
     <div style={{ marginTop: 24 }}>
       <h3>Accounts</h3>
       {loading && <p className="section-subtitle">Loading admin users…</p>}
-      {!loading && users.map(user => <div key={user.id} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 12, padding: "12px 0", borderTop: "1px solid #333" }}>
-        <div><strong>{user.email}</strong><p className="section-subtitle">{user.role} · {user.is_active ? "active" : "disabled"} · last login: {user.last_login_at || "never"}</p></div>
+      {!loading && users.map(user => <div key={user.id} className="admin-record admin-account-row">
+        <div><strong>{user.email}</strong><p className="section-subtitle">{user.role} · {user.is_active ? "active" : "disabled"}</p><div className="admin-login-time">Last login: {user.last_login_at ? <AdminTimestamp value={user.last_login_at} /> : "Never"}</div></div>
         {user.role === "editor" && user.is_active === 1 && <button className="button button-outline" type="button" disabled={saving} onClick={() => void disableEditor(user)}>Disable editor</button>}
       </div>)}
     </div>
@@ -1334,12 +1351,12 @@ function AdminUserManager() {
 }
 
 const adminPanels = [
-  ["admin-home-content", "Homepage", "Cover & bilingual text"],
-  ["admin-page-content", "Site pages", "Portfolio, Services & more"],
-  ["asset-upload", "Portfolio media", "Projects, covers & files"],
-  ["admin-bookings", "Bookings", "Manage slots & requests"],
-  ["admin-enquiries", "Enquiries", "Review project briefs"],
-  ["admin-system", "Settings", "Status, access & history"],
+  ["admin-home-content", "Homepage", "Cover & bilingual text", House],
+  ["admin-page-content", "Site pages", "Portfolio, Services & more", Layers3],
+  ["asset-upload", "Portfolio media", "Projects, covers & files", Image],
+  ["admin-bookings", "Bookings", "Manage slots & requests", CalendarDays],
+  ["admin-enquiries", "Enquiries", "Review project briefs", Inbox],
+  ["admin-system", "Settings", "Status, access & history", Settings2],
 ] as const;
 type AdminPanelId = (typeof adminPanels)[number][0];
 function activeAdminPanel(): AdminPanelId {
@@ -1450,7 +1467,7 @@ function AdminDashboardPage() {
     finally { window.location.replace("/login"); }
   };
 
-  return <SiteFrame eyebrow="PRIVATE WORKSPACE" title="Admin Dashboard">
+  return <SiteFrame eyebrow="PRIVATE WORKSPACE" title="Studio workspace">
     {state === "loading" && <p className="section-subtitle">Checking your secure session…</p>}
     {state === "unauthenticated" && <p className="section-subtitle">Redirecting to sign in…</p>}
     {state === "error" && <div className="service-card"><h2>Admin service unavailable</h2><p>We could not verify your session. Please try again later.</p><a className="button button-outline" href="/login">Return to login</a></div>}
@@ -1461,8 +1478,16 @@ function AdminDashboardPage() {
       </div>
       <div className="admin-studio-layout">
       <nav className="admin-workspace-nav admin-studio-nav" aria-label="Admin workspace">
-        {adminPanels.map(([key, title, subtitle]) => <a id={"nav-" + key} href={"#" + key} key={key}
-          aria-current={panel === key ? "location" : undefined}><strong>{title}</strong><small>{subtitle}</small></a>)}
+        {adminPanels.map(([key, title, subtitle, Icon]) => <a id={"nav-" + key} href={"#" + key} key={key}
+          onClick={event => {
+            if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            if (window.location.hash !== "#" + key) window.history.pushState(null, "", "#" + key);
+            setPanel(key);
+            setVisited(old => old.includes(key) ? old : [...old, key]);
+            document.querySelector(".admin-studio-layout")?.scrollIntoView({block:"start"});
+          }}
+          aria-current={panel === key ? "location" : undefined}><Icon size={17} aria-hidden="true" /><span><strong>{title}</strong><small>{subtitle}</small></span></a>)}
       </nav>
       <div className="admin-studio-panels">
       {visited.includes("admin-home-content") && <section aria-labelledby="nav-admin-home-content" hidden={panel !== "admin-home-content"}><AdminHomeContentEditor canPublish={adminRole === "owner"} /></section>}
