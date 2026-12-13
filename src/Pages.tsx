@@ -1,3 +1,5 @@
+import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
+import {createSizedPhoto,PhotoSizingError,maxUploadBytes} from "./photoSizing";
 import {assetSlots, assetPhoto, type AssetMap, type AssetReplacement} from "./assetSlots";
 import {SiteLogo,useSiteAssets} from "./SiteAssets";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -252,10 +254,11 @@ function studioPreviewUrl(value: string, kind: "hero" | "reel"): string {
   return "";
 }
 
-function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draftState, fallbackPreview = "", photoTitle = "Choose a cover photo" }: {
-  kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean; draftState?: "saved" | "live"; fallbackPreview?: string; photoTitle?: string;
+function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draftState, fallbackPreview = "", photoTitle = "Choose a cover photo", photoPreset = "cover" }: {
+  kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean; draftState?: "saved" | "live"; fallbackPreview?: string; photoTitle?: string; photoPreset?: PhotoPreset;
 }) {
   const [file, setFile] = useState<File | null>(null);
+  const photoSize=usePhotoSize(file);
   const fileInput = useRef<HTMLInputElement>(null);
   const [ack, setAck] = useState(false);
   const [working, setWorking] = useState(false);
@@ -273,22 +276,23 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
   const [unavailablePreview, setUnavailablePreview] = useState("");
   const fileTypes = kind === "hero" ? "image/jpeg,image/png,image/webp,image/gif" : "video/mp4,video/webm";
   const selectFile = (next: File | null) => {
-    setAck(false); setMessage("");
-    if (next && (next.size < 1 || next.size > 20 * 1024 * 1024 || !fileTypes.split(",").includes(next.type))) {
+    setAck(false); setMessage(""); photoSize.clear();
+    if (next && (next.size < 1 || next.size > maxUploadBytes || !fileTypes.split(",").includes(next.type))) {
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
-      setMessage(next.size > 20 * 1024 * 1024 ? "Choose a file up to 20 MiB." : "That file format is not supported.");
+      setMessage(next.size > maxUploadBytes ? "Choose a file up to 20 MiB." : "That file format is not supported.");
       return;
     }
     setFile(next);
   };
   const upload = async () => {
-    if (!file || !ack || working || disabled) return;
-    if (file.size > 20 * 1024 * 1024) { setMessage("Choose a file up to 20 MiB."); return; }
+    if (!file || !ack || working || disabled || photoSize.invalid) return;
+    if (file.size > maxUploadBytes) { setMessage("Choose a file up to 20 MiB."); return; }
     setWorking(true); onBusy(true); setMessage("");
-    const form = new FormData();
-    form.set("file", file); form.set("siteAsset", kind); form.set("publicAssetAcknowledged", "true");
     try {
+      const fileToUpload=await createSizedPhoto(file,localPreview,photoSize.size);
+      const form = new FormData();
+      form.set("file", fileToUpload); form.set("siteAsset", kind); form.set("publicAssetAcknowledged", "true");
       const response = await fetch("/api/admin/projects/media/upload", { method: "POST", credentials: "same-origin", body: form });
       const data = await response.json() as { previewUrl?: string; error?: string; githubStatus?: number; auditRecorded?: boolean };
       if (!response.ok || !data.previewUrl) {
@@ -299,10 +303,10 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
       }
       onChange(data.previewUrl);
       setUploaded(true);
-      setFile(null); setAck(false);
+      setFile(null); setAck(false); photoSize.clear();
       if (fileInput.current) fileInput.current.value = "";
       setMessage(data.auditRecorded === false ? "Uploaded to GitHub, but the audit entry could not be recorded. Save the draft to use the linked file." : "Uploaded to GitHub. Save the draft to keep this change.");
-    } catch { setMessage("Upload did not finish. Check your connection and try again."); }
+    } catch (error) { setMessage(error instanceof PhotoSizingError ? error.message : "Upload did not finish. Check your connection and try again."); }
     finally { setWorking(false); onBusy(false); }
   };
   return <fieldset className="studio-asset-field media-workbench" disabled={disabled || working}>
@@ -328,8 +332,9 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
         {file && <><div className="media-picked"><span>{file.name}</span><small>{(file.size / (1024 * 1024)).toFixed(2)} MiB</small>
           <button type="button" onClick={() => { selectFile(null); if (fileInput.current) fileInput.current.value = ""; }}>Remove</button>
         </div>
+        {kind==="hero" && <PhotoSizer file={file} source={localPreview} size={photoSize.size} setSize={photoSize.setSize} preset={photoPreset} disabled={disabled||working}/>}
         <label className="studio-upload-consent"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} /> I have permission to upload this file to the public GitHub repository.</label>
-        <button type="button" className="button button-gold" disabled={!ack || working || disabled} onClick={() => void upload()}>{working ? "Uploading…" : "Upload to GitHub"}</button></>}
+        <button type="button" className="button button-gold" disabled={!ack || working || disabled || photoSize.invalid} onClick={() => void upload()}>{working ? "Uploading…" : "Upload to GitHub"}</button></>}
         {message && !(uploaded && draftState && message.startsWith("Uploaded to GitHub. ")) && <p className={"media-feedback" + (uploaded && message.startsWith("Uploaded") ? " is-success" : "")} role="status">
           {uploaded && message.startsWith("Uploaded") && <CheckCircle2 size={17} aria-hidden="true" />}{message}
         </p>}
@@ -859,6 +864,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
     mediaType: "image", previewUrl: "", altEn: "", altHi: "", sortOrder: "0", isPublic: false
   });
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const uploadPhotoSize=usePhotoSize(uploadFile);
   const [projectUploadPreview, setProjectUploadPreview] = useState("");
   const [linkedProjectMedia, setLinkedProjectMedia] = useState<{ url: string; video: boolean; projectId: string } | null>(null);
   useEffect(() => {
@@ -948,14 +954,15 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
 
   const uploadMedia = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canPublish || !selectedProjectId || !uploadFile || saving || storage !== "configured" || !uploadAcknowledged) return;
-    if (!uploadFile.size || uploadFile.size > 20 * 1024 * 1024) { setMessage("Choose a file no larger than 20 MiB."); return; }
+    if (!canPublish || !selectedProjectId || !uploadFile || saving || storage !== "configured" || !uploadAcknowledged || uploadPhotoSize.invalid) return;
+    if (!uploadFile.size || uploadFile.size > maxUploadBytes) { setMessage("Choose a file no larger than 20 MiB."); return; }
     const target = event.currentTarget;
     setSaving(true);
     setMessage("");
     try {
+      const prepared=await createSizedPhoto(uploadFile,projectUploadPreview,uploadPhotoSize.size);
       const form = new FormData();
-      form.append("file", uploadFile);
+      form.append("file", prepared);
       form.append("projectId", selectedProjectId);
       form.append("altEn", uploadAltEn);
       form.append("altHi", uploadAltHi);
@@ -974,7 +981,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       const savedSlug=projects.find(item=>item.id===selectedProjectId)?.slug;
       if(data.isCover&&data.previewUrl&&savedSlug){const cover=data.previewUrl;setProject(old=>old.slug===savedSlug?{...old,coverImageUrl:cover}:old);}
       if (data.previewUrl) setLinkedProjectMedia({ url: data.previewUrl, video: videoUpload, projectId: selectedProjectId });
-      setUploadFile(null);
+      setUploadFile(null); uploadPhotoSize.clear();
       setUploadAltEn("");
       setUploadAltHi("");
       setUploadIsPublic(false);
@@ -983,7 +990,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       setMessage("Uploaded to the public media library. The project visibility setting controls whether it is listed on the website.");
       await load();
     } catch (error) {
-      setMessage(error instanceof Error && error.message === "storage_not_configured"
+      setMessage(error instanceof PhotoSizingError ? error.message : error instanceof Error && error.message === "storage_not_configured"
         ? "Direct upload needs a configured GitHub media connection. You can still attach an approved HTTPS media URL."
         : "Upload failed. Check the file type, size, and media connection. No upload was confirmed.");
     } finally { setSaving(false); }
@@ -1126,11 +1133,12 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         </figure>
         <div className="media-workbench">
           <label className="media-picker"><UploadCloud size={22} aria-hidden="true" /><span>{uploadFile ? "Choose a different file" : "Choose file"}</span>
-            <input type="file" disabled={saving || !selectedProjectId} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);setUploadAcknowledged(false);setUploadIsCover(false);setUploadIsPublic(false);}} />
+            <input type="file" disabled={saving || !selectedProjectId} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={e => {setUploadFile(e.target.files?.[0] ?? null);uploadPhotoSize.clear();setUploadAcknowledged(false);setUploadIsCover(false);setUploadIsPublic(false);}} />
           </label>
           {uploadFile && <p className="media-picked">{uploadFile.name} · {(uploadFile.size / (1024 * 1024)).toFixed(2)} MiB</p>}
         </div>
       </div>
+      {uploadFile && !videoUpload && <PhotoSizer file={uploadFile} source={projectUploadPreview} size={uploadPhotoSize.size} setSize={uploadPhotoSize.setSize} preset={uploadIsCover?"cover":"tile"} disabled={saving}/>}
       <div className="services-grid" style={{ marginTop: 16 }}>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Alt text · English
           <input maxLength={250} value={uploadAltEn} onChange={e => setUploadAltEn(e.target.value)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
@@ -1148,7 +1156,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         </label>
         <label className="admin-check-row asset-consent"><input type="checkbox" disabled={!uploadFile} checked={uploadAcknowledged} onChange={e=>setUploadAcknowledged(e.target.checked)}/><span><strong>I have permission to publish this file</strong><small>The direct GitHub link is public, even for a website draft.</small></span></label>
       </div>
-      <button className="button button-gold" type="submit" disabled={saving || !uploadFile || !selectedProjectId || !uploadAcknowledged}>{saving ? "Uploading…" : "Upload public file"}</button>
+      <button className="button button-gold" type="submit" disabled={saving || !uploadFile || !selectedProjectId || !uploadAcknowledged || uploadPhotoSize.invalid}>{saving ? "Uploading…" : "Upload public file"}</button>
     </form>}
     </section>
     <div style={{ marginTop: 28 }}>
@@ -1157,7 +1165,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         <p className="section-subtitle">{item.media_type} · {item.is_public ? "Public" : "Hidden"} · sort {item.sort_order}</p>
         <a href={item.preview_url} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}>Open current {item.media_type}</a>
         {canPublish && <button className="button button-outline" type="button" style={{marginTop:10}} disabled={saving || replacementUploading} onClick={()=>setUploadReplacementId(uploadReplacementId===item.id?"":item.id)}>{uploadReplacementId===item.id ? "Close file picker" : "Upload replacement file"}</button>}
-        {canPublish && uploadReplacementId===item.id && <StudioAssetField kind={item.media_type==="video"?"reel":"hero"} label="Replacement file" value={replacementUrls[item.id] || ""} onChange={url=>setReplacementUrls(old=>({...old,[item.id]:url}))} onBusy={setReplacementUploading} disabled={saving}/>}
+        {canPublish && uploadReplacementId===item.id && <StudioAssetField kind={item.media_type==="video"?"reel":"hero"} photoPreset="tile" label="Replacement file" value={replacementUrls[item.id] || ""} onChange={url=>setReplacementUrls(old=>({...old,[item.id]:url}))} onBusy={setReplacementUploading} disabled={saving}/>}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
           <input aria-label="Replacement HTTPS media URL" type="url" placeholder="Replacement HTTPS URL" value={replacementUrls[item.id] || ""} onChange={e => setReplacementUrls(current => ({ ...current, [item.id]: e.target.value }))} style={{ flex: "1 1 280px", padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
           <button className="button button-outline" type="button" disabled={saving || replacementUploading || !replacementUrls[item.id] || (!canPublish && item.is_public === 1)} onClick={() => void replaceMedia(item)}>Apply replacement</button>
@@ -1432,7 +1440,7 @@ function AdminVisualAssets({canPublish}:{canPublish:boolean}) {
       {slot.group==="Sample gallery cards" && <p className="section-subtitle">Sample cards stay labelled as samples. To publish a client project, use Portfolio media.</p>}
       {slot.id==="about-portrait" && <p className="section-subtitle">This replaces the default image. An About page cover published in Site pages still takes priority.</p>}
       {!canPublish && <p className="section-subtitle">Only the owner can replace and publish website assets.</p>}
-      <StudioAssetField key={id+":"+resetKey} kind="hero" label={slot.label} photoTitle="Choose replacement image" value={value.url}
+      <StudioAssetField key={id+":"+resetKey} kind="hero" label={slot.label} photoTitle="Choose replacement image" photoPreset={slot.group==="Brand"?"square":slot.group==="Showreel thumbnails"?"wide":slot.group==="Studio photography"?"cover":"tile"} value={value.url}
         fallbackPreview={slot.fallback} onChange={url=>update({url})} onBusy={setUploading}
         disabled={!canPublish || busy} draftState={dirty?undefined:waiting?"saved":published[id]?.url?"live":undefined} />
       {value.url && <div className="admin-form-grid site-asset-alt">
