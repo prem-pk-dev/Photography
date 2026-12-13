@@ -23,7 +23,7 @@ REQUIRED_COLUMNS = {
     "site_content_revisions": {"id", "page_slug", "content_json", "revision_status", "created_at"},
     "customer_accounts": {"id", "email", "password_hash", "password_salt", "full_name", "phone", "is_active", "created_at", "updated_at"},
     "customer_sessions": {"id", "customer_id", "token_hash", "expires_at", "created_at"},
-    "booking_slots": {"id", "service_slug", "slot_date", "starts_at", "ends_at", "status", "created_at", "created_by"},
+    "booking_slots": {"id", "service_slug", "slot_date", "starts_at", "ends_at", "status", "created_at", "created_by", "capacity"},
     "bookings": {"id", "customer_id", "slot_id", "service_slug", "customer_note", "admin_note", "status", "created_at", "updated_at", "reviewed_at", "reviewed_by"},
     "booking_rate_limits": {"rate_key", "window_started_at", "request_count"},
 }
@@ -41,7 +41,7 @@ REQUIRED_INDEXES = {
     "idx_site_content_revisions_page_created",
     "idx_customer_sessions_expiry",
     "idx_booking_slots_available",
-    "idx_bookings_one_active_per_slot",
+    "idx_bookings_one_active_per_customer_slot",
     "idx_bookings_customer_created",
     "idx_bookings_status_created",
 }

@@ -28,3 +28,15 @@ The server rejects non-JSON requests, enforces a 16 KiB request-body limit while
 - R2 uploads, admin authentication, password recovery, email verification and the actual admin UI are not implemented in this milestone.
 - Production edge/WAF rate limiting is a separate deployment configuration and must be checked against the chosen account plan. The database-backed limiter is the application-level baseline, not a replacement for Cloudflare edge controls.
 - Keep the project at ₹0: do not enable paid plans, subscriptions, billing, or billable resources without explicit approval.
+
+### Booking capacity
+
+The public slot list keeps its existing response shape. A slot remains visible
+while its count of pending and confirmed requests is below its configured
+capacity. On a database without migration 0009, existing single-place behavior
+remains. The default after migration is also one; changing capacity is a
+separate, scoped operational step. Each customer may have just one active
+request for the same slot. Rejected, cancelled and completed requests do not use
+capacity. A full or blocked slot returns `409 slot_unavailable` on request; the
+existing duplicate-request error is preserved when the slot is not full.
+Confirming an existing pending request does not consume a second place.

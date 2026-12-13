@@ -16,7 +16,7 @@ const origin='https://golden-films-rehearsal.example.test';
 async function request(path,status,{body,cookie}={}){
  const r=await worker.fetch(new Request(origin+path,{method:body?'POST':'GET',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.146',...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB});
  const data=await r.json();
- assert.equal(r.status,status,path+' returned '+r.status+' with '+(data.error??''));return {data,cookie:r.headers.get('set-cookie')?.split(';')[0]};
+ if (status) assert.equal(r.status,status,path+' returned '+r.status+' with '+(data.error??''));return {status:r.status,data,cookie:r.headers.get('set-cookie')?.split(';')[0]};
 }
 assert.equal((await request('/api/ready',200)).data.capabilities.customerBooking,false);
 db.exec(readFileSync('docs/forward-migrations/2026-11-18-customer-booking-forward.sql','utf8'));
@@ -45,6 +45,35 @@ assert.equal(status,'confirmed');
 await request('/api/admin/bookings/status',409,{cookie:auth,body:{id:booking.id,status:'rejected'}});
 await request('/api/admin/bookings/status',409,{cookie:auth,body:{id:booking.id,status:'confirmed'}});
 assert.equal((await request('/api/customer/bookings',200,{cookie:user})).data.bookings.find(b=>b.id===booking.id)?.status,'confirmed');
+
+const oldBooking=db.prepare('SELECT * FROM bookings WHERE id=?').get(booking.id);
+db.exec(readFileSync('migrations/0009_booking_capacity.sql','utf8'));
+assert.deepEqual(db.prepare('SELECT * FROM bookings WHERE id=?').get(booking.id),oldBooking);
+assert.equal(db.prepare('SELECT capacity FROM booking_slots WHERE id=?').get(slot)?.capacity,1);
+assert.equal((await request(list,200)).data.slots.some(s=>s.id===slot),false);
+
+const newSlot=(await request('/api/admin/slots',201,{cookie:auth,body:{
+  serviceSlug:'photography',date:'2099-01-03',startsAt:'10:00',endsAt:'17:00'
+}})).data.id;
+db.prepare('UPDATE booking_slots SET capacity=4 WHERE id=?').run(newSlot);
+const accounts=await Promise.all(Array.from({length:5},(_,i)=>request('/api/customer/register',201,{body:{
+  fullName:'Synthetic Customer '+i,email:'capacity-'+i+'@example.test',phone:'0000000000',password:pw
+}})));
+const ask=(cookie,status)=>request('/api/bookings',status,{cookie,body:{slotId:newSlot}});
+const first=await ask(accounts[0].cookie,201);
+assert.equal((await ask(accounts[0].cookie,409)).data.error,'slot_already_requested');
+assert.equal((await request(list,200)).data.slots.some(s=>s.id===newSlot),true);
+const parallel=await Promise.all(accounts.slice(1).map(a=>ask(a.cookie,0)));
+assert.deepEqual(parallel.map(r=>r.status).sort(),[201,201,201,409]);
+assert.equal(parallel.find(r=>r.status===409)?.data.error,'slot_unavailable');
+assert.equal((await request(list,200)).data.slots.some(s=>s.id===newSlot),false);
+await request('/api/admin/bookings/status',200,{cookie:auth,body:{id:first.data.booking.id,status:'confirmed'}});
+assert.throws(()=>db.prepare('UPDATE booking_slots SET capacity=3 WHERE id=?').run(newSlot),/booking_capacity_below_active_requests/);
+await request('/api/admin/bookings/status',200,{cookie:auth,body:{id:first.data.booking.id,status:'cancelled'}});
+assert.equal((await request(list,200)).data.slots.some(s=>s.id===newSlot),true);
+await ask(accounts[parallel.findIndex(r=>r.status===409)+1].cookie,201);
+assert.equal((await request(list,200)).data.slots.some(s=>s.id===newSlot),false);
+assert.deepEqual(db.prepare('SELECT * FROM bookings WHERE id=?').get(booking.id),oldBooking);
 assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
 db.close();
 });
