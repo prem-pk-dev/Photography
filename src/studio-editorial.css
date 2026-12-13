@@ -96,8 +96,27 @@
 .route-services .edition-faq details[open] {border-inline-start:3px solid var(--studio-gold-border);}
 .route-about .about-editorial > div {border-block:1px solid var(--studio-rule);padding-block:var(--studio-component-gap);}
 .route-showreel .reel-screen {border-block-end:1px solid var(--studio-gold-border);}
-.route-contact .contact-channels a {
-  border:1px solid var(--studio-rule);border-radius:var(--studio-frame-radius);box-shadow:var(--studio-light-shadow);
+.route-contact .contact-channels > a {
+  padding:clamp(12px,2vw,18px) clamp(13px,2.5vw,23px);
+  column-gap:12px;
+  border:1px solid var(--studio-rule);border-radius:var(--studio-frame-radius);
+  background:linear-gradient(112deg,var(--studio-surface) 55%,var(--studio-warm-wash));
+  box-shadow:0 2px 7px #351c1910;
+}
+.route-contact .contact-channels > a + a {margin-block-start:clamp(12px,1.4vw,18px);}
+.route-contact .contact-channels > a > span {grid-column:1;align-self:end;}
+.route-contact .contact-channels > a > strong {
+  grid-column:1;font-size:clamp(15px,1.5vw,19px);align-self:start;
+  line-height:1.35;word-break:normal;overflow-wrap:anywhere;
+}
+.route-contact .contact-channels > a > svg {
+  grid-area:1 / 2 / span 2;justify-self:end;box-sizing:content-box;
+  padding:8px;border:1px solid var(--studio-rule);border-radius:50%;
+  color:var(--studio-wine-dark);background:var(--studio-gold-soft);
+}
+.route-contact .contact-channels > a:is(:focus-visible,:active) {border-color:var(--studio-gold-border);}
+@media (hover:hover) {
+  .route-contact .contact-channels > a:hover {border-color:var(--studio-gold-border);}
 }
 .route-contact .enquiry-panel {border-block-start:2px solid var(--studio-gold-border);}
 .route-book .booking-card .eyebrow {letter-spacing:.1em;}
@@ -149,7 +168,7 @@
   .public-shell {--studio-warm-wash:oklch(from var(--gold-bright) calc(l + .03) calc(c * .78) h / .26);}
 }
 @supports (animation-timeline:scroll()) {
-  @media (prefers-reduced-motion:no-preference) and (pointer:fine) {
+  @media (prefers-reduced-motion:no-preference) {
     .public-shell .studio-header::after {
       content:"";position:absolute;inset:auto 0 0;block-size:2px;background:var(--gold-bright);
       transform-origin:left;pointer-events:none;contain:paint;
@@ -187,4 +206,48 @@
       linear-gradient(180deg,#170e17bf 0%,#170e17c7 52%,#170e1740 76%,#170e17c9 100%),
       linear-gradient(95deg,#21111a91,transparent 95%);
   }
+}
+
+/* Motion is decorative: the page, its copy and its controls never wait for an effect. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .public-home .hero-visual::after {
+    display:block;inset:0;z-index:1;border:0;border-radius:0;
+    background:linear-gradient(106deg,transparent 28%,#f4b86400 38%,#f4b86466 49%,#ffdc9e60 54%,transparent 70%);
+    opacity:0;animation:studio-light-pass 1.65s .2s ease-out both;
+  }
+  .public-shell .edition-page-title::before {
+    animation:studio-iris-open .85s var(--studio-ease) both;
+  }
+  .route-contact .contact-channels > a > svg {transition:transform 220ms var(--studio-spring);}
+  .route-contact .contact-channels > a:is(:focus-visible,:active) > svg {transform:translateX(3px);}
+  @media (hover:hover) {
+    .route-contact .contact-channels > a:hover > svg {transform:translateX(3px);}
+  }
+  @supports (animation-timeline:view()) and (animation-range:entry 0% cover 42%) {
+    .public-shell :is(.project-image,.category-image):not(:hover,:focus-visible)::after {
+      animation:studio-frame-exposure linear both;animation-timeline:view();
+      animation-range:entry 0% cover 42%;
+    }
+    .route-contact .contact-channels > a:not(:focus-visible) {
+      animation:studio-card-arrival linear both;animation-timeline:view();
+      animation-range:entry 0% entry 100%;
+    }
+  }
+}
+@keyframes studio-light-pass {
+  0% {transform:translateX(-85%);opacity:0;}
+  31%,62% {opacity:.88;}
+  100% {transform:translateX(85%);opacity:0;}
+}
+@keyframes studio-iris-open {
+  from {transform:translate(16%,12%) scale(.72) rotate(-32deg);opacity:.16;}
+  to {transform:translate(0) scale(1) rotate(0deg);opacity:.72;}
+}
+@keyframes studio-frame-exposure {
+  0%,100% {opacity:0;}
+  40%,72% {opacity:.92;}
+}
+@keyframes studio-card-arrival {
+  from {transform:translateY(12px);}
+  to {transform:translateY(0);}
 }
