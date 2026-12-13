@@ -5,6 +5,8 @@ export default defineConfig({
   plugins: [react()],
   build: {
     outDir: "dist",
-    sourcemap: false
+    sourcemap: false,
+    modulePreload: false,
+    rollupOptions: { input: { site: "index.html", designLab: "design-lab/index.html" } }
   }
 });

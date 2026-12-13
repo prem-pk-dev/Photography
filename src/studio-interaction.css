@@ -1,0 +1,58 @@
+/* Visual state rules. No changes to forms, validation logic, or media URLs. */
+.site-shell {--studio-focus-width:2px;--studio-response:180ms;--studio-ease:cubic-bezier(.2,.65,.34,1);}
+.site-shell :is(.button,.filter-chip,.service-offer-link,.admin-media-library-choice) {
+  transition:background-color var(--studio-response) var(--studio-ease),
+    border-color var(--studio-response) var(--studio-ease),color var(--studio-response) var(--studio-ease),
+    transform var(--studio-response) var(--studio-ease);
+}
+.site-shell :is(button,a,summary,input,textarea,select):focus-visible {
+  outline:var(--studio-focus-width) solid var(--studio-focus);outline-offset:3px;
+}
+.admin-shell :is(.admin-records,.admin-media-library-grid,.media-workbench) {min-inline-size:0;}
+.site-shell :is(.form-notice[role="alert"],.reel-error,[aria-invalid="true"]) {
+  border-inline-start:3px solid var(--studio-gold-border);
+}
+@supports selector(:user-invalid) {
+  .site-shell :is(.enquiry-form,.admin-form-grid) :is(input,select,textarea):user-invalid {
+    outline:2px solid var(--studio-form-warning,#873b45);outline-offset:1px;
+  }
+  .admin-shell {--studio-form-warning:#ffb2a1;}
+}
+@supports selector(:has(*)) {
+  .route-book .booking-slot:has(input:checked) {
+    box-shadow:inset 3px 0 var(--studio-gold-border);
+  }
+  .admin-shell .admin-check-row:has(input:checked:not(:disabled)) {
+    background:var(--studio-dark-gold-soft);border-radius:7px;
+  }
+  .admin-shell .media-picker:has(input:focus-visible) {
+    outline:2px solid var(--gold-bright);outline-offset:3px;
+  }
+}
+/* Optical frame: static paint for the line; only opacity changes on interaction. */
+.public-shell :is(.project-image,.category-image)::after {
+  content:"";position:absolute;inset:5px;border:1px solid #f4cf8b;
+  border-radius:inherit;pointer-events:none;opacity:0;
+}
+.public-shell :is(.project-image,.category-image):focus-visible::after {opacity:1;}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .public-shell :is(.project-image,.category-image)::after {transition:opacity 180ms ease-out;}
+  .public-shell :is(.project-image,.category-image):hover::after {opacity:.9;}
+}
+@media (hover:none), (prefers-reduced-motion:reduce) {
+  .site-shell :is(.button,.service-card):hover,.site-shell :is(.project-card,.category-card):hover img {transform:none;}
+}
+@media (prefers-reduced-motion:reduce) {
+  html {scroll-behavior:auto;}
+  .site-shell :is(.button,.filter-chip,.service-offer-link,.admin-media-library-choice) {transition:none;}
+}
+@media (prefers-contrast:more) {
+  .site-shell {--studio-focus-width:3px;--studio-rule:#795741;--studio-muted:#4e343a;}
+  .admin-shell {--studio-dark-line:#c49c73;--studio-dark-muted:#fff0e3;}
+}
+@media (forced-colors:active) {
+  .site-shell :is(a,button,summary,input,textarea,select):focus-visible {outline-color:Highlight;}
+  .site-shell :is(.filter-chip.active,.admin-studio-nav a[aria-current],.booking-slot:has(input:checked)) {
+    outline:2px solid Highlight;outline-offset:-2px;
+  }
+}
