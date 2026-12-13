@@ -1,3 +1,5 @@
+import {assetSlots, assetPhoto, type AssetMap, type AssetReplacement} from "./assetSlots";
+import {SiteLogo,useSiteAssets} from "./SiteAssets";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X, House, Layers3, CalendarDays, Inbox, Settings2, History, ChevronDown, CircleAlert, Check, ExternalLink } from "lucide-react";
 import { categories, projects } from "./data";
@@ -39,7 +41,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
     <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
     {publicPage ? <header className="site-header">
       <a className="brand" href={localizedPath("/", language)} aria-label={language === "hi" ? "गोल्डन फिल्म्स होम" : "Golden Films home"}>
-        <span className="brand-mark"><Aperture size={28} strokeWidth={1.6} /></span>
+        <span className="brand-mark"><SiteLogo fallback={<Aperture size={28} strokeWidth={1.6} />}/></span>
         <span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span>
       </a>
       <button
@@ -250,8 +252,8 @@ function studioPreviewUrl(value: string, kind: "hero" | "reel"): string {
   return "";
 }
 
-function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draftState }: {
-  kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean; draftState?: "saved" | "live";
+function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draftState, fallbackPreview = "", photoTitle = "Choose a cover photo" }: {
+  kind: "hero" | "reel"; label: string; value: string; onChange: (v: string) => void; onBusy: (working: boolean) => void; disabled: boolean; draftState?: "saved" | "live"; fallbackPreview?: string; photoTitle?: string;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -267,7 +269,7 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
     return () => URL.revokeObjectURL(url);
   }, [file]);
   const linkedPreview = studioPreviewUrl(value, kind);
-  const preview = (file ? localPreview : linkedPreview) || "";
+  const preview = (file ? localPreview : linkedPreview || (!value ? fallbackPreview : "")) || "";
   const [unavailablePreview, setUnavailablePreview] = useState("");
   const fileTypes = kind === "hero" ? "image/jpeg,image/png,image/webp,image/gif" : "video/mp4,video/webm";
   const selectFile = (next: File | null) => {
@@ -311,12 +313,12 @@ function StudioAssetField({ kind, label, value, onChange, onBusy, disabled, draf
           <img src={preview} alt="Cover photo preview" onError={() => setUnavailablePreview(preview)} /> :
           <video src={preview} controls preload={file ? "metadata" : "none"} playsInline aria-label="Reel preview" onError={() => setUnavailablePreview(preview)} />) :
           <div className="media-preview-empty"><Image size={28} aria-hidden="true" /><span>{preview ? "Preview unavailable" : "Your preview will appear here"}</span></div>}
-        <figcaption>{file ? "Selected file · not uploaded" : linkedPreview && draftState === "live" ? "Published on the website" : linkedPreview && draftState === "saved" ? "Saved in the page draft" : uploaded ? "Uploaded to GitHub · save the draft" : linkedPreview ? "Linked media" : "No replacement selected"}</figcaption>
+        <figcaption>{file ? "Selected file · not uploaded" : linkedPreview && draftState === "live" ? "Published on the website" : linkedPreview && draftState === "saved" ? "Saved in the page draft" : uploaded ? "Uploaded to GitHub · save the draft" : linkedPreview ? "Linked media" : preview ? "Default visual" : "No replacement selected"}</figcaption>
       </figure>
       <div className="media-workbench-controls">
         <div className="media-workbench-heading">
           <span className="media-workbench-kicker">GOLDEN FILMS MEDIA</span>
-          <strong>{file ? "Ready to upload" : uploaded ? "File uploaded" : kind === "hero" ? "Choose a cover photo" : "Choose a reel"}</strong>
+          <strong>{file ? "Ready to upload" : uploaded ? "File uploaded" : kind === "hero" ? photoTitle : "Choose a reel"}</strong>
           <p>{kind === "hero" ? "JPG, PNG, WebP or GIF" : "MP4 or WebM"} · up to 20 MiB</p>
         </div>
         <label className={"media-picker" + (disabled || working ? " is-disabled" : "")}>
@@ -666,6 +668,7 @@ function PublishedPageCover({ content, language }: { content: Record<string,stri
 
 function AboutContentPage() {
   const content = usePublishedPageContent("about");
+  const visualAssets=useSiteAssets();
   const language = getSiteLanguage();
   const values = [
     ["01", ...(language === "hi" ? ["कहानी, दिखावे से पहले", "हम केवल शॉट लिस्ट नहीं, बल्कि हर प्रोजेक्ट की भावना, लोगों और उद्देश्य से शुरुआत करते हैं।"] : ["Story before spectacle", "We start with the feeling, people and purpose behind each brief—not just a shot list."])],
@@ -675,9 +678,9 @@ function AboutContentPage() {
   return <SiteFrame eyebrow="THE CREATIVE BEHIND THE LENS" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "गोल्डन फिल्म्स के बारे में" : "About Golden Films")}>
     <div className="about-editorial">{studioPreviewUrl(content.pageCoverUrl || "", "hero") ?
       <PublishedPageCover content={content} language={language} /> :
-      <img src={categories[7].image} alt={categories[7].imageAlt[language]} loading="eager" />}<div>
+      <img {...assetPhoto(visualAssets,"about-portrait",categories[7].image,categories[7].imageAlt[language],language)} loading="eager" />}<div>
     <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "Golden Films एक विज़ुअल स्टोरीटेलिंग स्टूडियो है जो फोटोग्राफी, सिनेमैटिक वीडियोग्राफी, फोटो रीटचिंग और वीडियो एडिटिंग को एक साथ लाता है। इसका उद्देश्य लोगों, समारोहों और ब्रांड्स की कहानियों को साफ़, भावनात्मक और यादगार विज़ुअल्स में बदलना है।" : "Golden Films is a visual storytelling studio bringing photography, cinematic videography, photo retouching and video editing together. Its focus is to shape stories about people, celebrations and brands into clear, thoughtful and memorable visuals.")}</p>
-      {!studioPreviewUrl(content.pageCoverUrl || "", "hero") && <p className="editorial-note">{language === "hi" ? "नमूना चित्र" : "Sample image"}</p>}
+      {!visualAssets["about-portrait"]?.url && !studioPreviewUrl(content.pageCoverUrl || "", "hero") && <p className="editorial-note">{language === "hi" ? "नमूना चित्र" : "Sample image"}</p>}
       <a className="text-link" href={localizedPath("/portfolio", language)}>{language === "hi" ? "पोर्टफोलियो देखें" : "Browse portfolio"} <ArrowRight size={15}/></a>
     </div></div>
     <div className="categories-footnote"><Image size={16}/> {language === "hi" ? "पोर्टफोलियो में नमूना/डेमो तस्वीरें हैं, सत्यापित क्लाइंट कार्य नहीं।" : "Portfolio visuals currently contain sample/demo images, not verified client work."}</div>
@@ -986,6 +989,8 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
     } finally { setSaving(false); }
   };
 
+  const [uploadReplacementId,setUploadReplacementId]=useState("");
+  const [replacementUploading,setReplacementUploading]=useState(false);
   const replaceMedia = async (item: AdminProjectMedia) => {
     const previewUrl = replacementUrls[item.id]?.trim();
     if (!previewUrl || saving) return;
@@ -1150,10 +1155,12 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       <h3>Media items</h3>
       {selectedMedia.length === 0 ? <p className="section-subtitle">No media URLs are attached to this project yet.</p> : selectedMedia.map(item => <article className="service-card" key={item.id} style={{ marginTop: 12 }}>
         <p className="section-subtitle">{item.media_type} · {item.is_public ? "Public" : "Hidden"} · sort {item.sort_order}</p>
-        <a href={item.preview_url} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}>{item.preview_url}</a>
+        <a href={item.preview_url} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}>Open current {item.media_type}</a>
+        {canPublish && <button className="button button-outline" type="button" style={{marginTop:10}} disabled={saving || replacementUploading} onClick={()=>setUploadReplacementId(uploadReplacementId===item.id?"":item.id)}>{uploadReplacementId===item.id ? "Close file picker" : "Upload replacement file"}</button>}
+        {canPublish && uploadReplacementId===item.id && <StudioAssetField kind={item.media_type==="video"?"reel":"hero"} label="Replacement file" value={replacementUrls[item.id] || ""} onChange={url=>setReplacementUrls(old=>({...old,[item.id]:url}))} onBusy={setReplacementUploading} disabled={saving}/>}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
           <input aria-label="Replacement HTTPS media URL" type="url" placeholder="Replacement HTTPS URL" value={replacementUrls[item.id] || ""} onChange={e => setReplacementUrls(current => ({ ...current, [item.id]: e.target.value }))} style={{ flex: "1 1 280px", padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
-          <button className="button button-outline" type="button" disabled={saving || !replacementUrls[item.id] || (!canPublish && item.is_public === 1)} onClick={() => void replaceMedia(item)}>Replace URL</button>
+          <button className="button button-outline" type="button" disabled={saving || replacementUploading || !replacementUrls[item.id] || (!canPublish && item.is_public === 1)} onClick={() => void replaceMedia(item)}>Apply replacement</button>
           {item.is_public === 1 && canPublish && <button className="button button-outline" type="button" disabled={saving} onClick={() => void hideMedia(item)}>Hide</button>}
         </div>
       </article>)}
@@ -1350,10 +1357,104 @@ function AdminUserManager() {
   </section>;
 }
 
+const defaultVisual: AssetReplacement = {url:"",altEn:"",altHi:""};
+const sameVisual = (a: AssetReplacement | undefined, b: AssetReplacement | undefined) =>
+  (a?.url || "") === (b?.url || "") && (a?.altEn || "") === (b?.altEn || "") && (a?.altHi || "") === (b?.altHi || "");
+
+function AdminVisualAssets({canPublish}:{canPublish:boolean}) {
+  const [id,setId]=useState(assetSlots[0].id);
+  const [published,setPublished]=useState<AssetMap>({});
+  const [saved,setSaved]=useState<AssetMap>({});
+  const [edits,setEdits]=useState<AssetMap>({});
+  const [loading,setLoading]=useState(true);
+  const [unavailable,setUnavailable]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [uploading,setUploading]=useState(false);
+  const [resetKey,setResetKey]=useState(0);
+  const [message,setMessage]=useState("");
+  const slot=assetSlots.find(s=>s.id===id) ?? assetSlots[0];
+  const value=edits[id] ?? saved[id] ?? published[id] ?? defaultVisual;
+  const dirty=!sameVisual(value, saved[id] ?? published[id]);
+  const waiting=!!saved[id] && !sameVisual(saved[id],published[id]);
+  const load=async(signal?:AbortSignal)=>{
+    setLoading(true);setUnavailable(false);
+    try {
+      const r=await fetch("/api/admin/site-assets",{cache:"no-store",credentials:"same-origin",signal});
+      if(r.status===401){window.location.replace("/login");return;}
+      if(!r.ok)throw new Error("assets_load");
+      const data=await r.json() as {assets?:AssetMap;drafts?:AssetMap};
+      if(!signal?.aborted){setPublished(data.assets || {});setSaved(data.drafts || {});}
+    }catch{if(!signal?.aborted)setUnavailable(true);}
+    finally{if(!signal?.aborted)setLoading(false);}
+  };
+  useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[]);
+  const update=(change:Partial<AssetReplacement>)=>{setMessage("");setEdits(old=>({...old,[id]:{...value,...change}}));};
+  const mutate=async(action:"save"|"publish")=>{
+    if(busy || uploading || !canPublish || unavailable) return;
+    if(action==="publish" && (!waiting || dirty || !window.confirm("Publish this replacement for "+slot.label+"? Only this asset changes."))) return;
+    if(action==="save" && value.url && !studioPreviewUrl(value.url,"hero")){setMessage("Upload an image or use an approved direct photography link.");return;}
+    setBusy(true);setMessage("");
+    try {
+      const r=await fetch("/api/admin/site-assets/"+action,{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({id,asset:action==="save"?value:saved[id]})});
+      if(r.status===409){setMessage("This draft changed in another tab. Reload before publishing.");return;}
+      if(!r.ok)throw new Error("asset_update");
+      const data=await r.json() as {asset:AssetReplacement};
+      if(action==="save")setSaved(old=>({...old,[id]:data.asset}));
+      else setPublished(old=>({...old,[id]:data.asset}));
+      setEdits(old=>({...old,[id]:undefined}));
+      setMessage(action==="save"?"Draft saved. Preview it before publishing.":"Published. Only this asset changed on the website.");
+    }catch{setMessage("The asset could not be "+(action==="save"?"saved":"published")+". Please try again.");}
+    finally{setBusy(false);}
+  };
+  const previewUrl=new URL(slot.path,window.location.origin);
+  previewUrl.searchParams.set("asset-preview",id);
+  const blocked=loading || busy || uploading || unavailable;
+  return <section className="service-card studio-content-editor">
+    <p className="eyebrow"><span/> MEDIA BY PLACEMENT</p><h2>Website assets</h2>
+    <p className="section-subtitle">Replace category tiles, sample gallery photos, reel thumbnails, studio photos and the logo or tab icon. Uploads go to public GitHub. The website only changes when you publish this slot.</p>
+    <div className="site-assets-shortcuts">
+      <a className="text-link" href="#admin-home-content">Homepage cover <ArrowRight size={14}/></a>
+      <a className="text-link" href="#admin-page-content">Page covers <ArrowRight size={14}/></a>
+      <a className="text-link" href="#admin-reels-content">Reel videos <ArrowRight size={14}/></a>
+      <a className="text-link" href="#asset-upload">Project photos and videos <ArrowRight size={14}/></a>
+    </div>
+    {loading ? <p role="status">Loading assets…</p> : unavailable ? <div><p role="status">The asset settings are not available. Your live media has not changed.</p><button className="button button-outline" type="button" onClick={()=>void load()}>Try again</button></div> : <>
+      <div className="site-asset-selector">
+        <label>Choose an asset
+          <select value={id} disabled={blocked} onChange={e=>{setId(e.target.value);setMessage("");}}>
+            {[...new Set(assetSlots.map(item=>item.group))].map(group=><optgroup label={group} key={group}>
+              {assetSlots.filter(item=>item.group===group).map(item=><option key={item.id} value={item.id}>{item.label}{edits[item.id] ? " · unsaved" : saved[item.id] && !sameVisual(saved[item.id],published[item.id]) ? " · draft" : published[item.id]?.url ? " · custom" : ""}</option>)}
+            </optgroup>)}
+          </select>
+        </label>
+        <span className="admin-status-chip" data-tone={dirty||waiting?"neutral":"ready"}>{dirty?"Unsaved changes":waiting?"Draft ready":published[id]?.url?"Custom live":"Using default"}</span>
+      </div>
+      {slot.group==="Sample gallery cards" && <p className="section-subtitle">Sample cards stay labelled as samples. To publish a client project, use Portfolio media.</p>}
+      {slot.id==="about-portrait" && <p className="section-subtitle">This replaces the default image. An About page cover published in Site pages still takes priority.</p>}
+      {!canPublish && <p className="section-subtitle">Only the owner can replace and publish website assets.</p>}
+      <StudioAssetField key={id+":"+resetKey} kind="hero" label={slot.label} photoTitle="Choose replacement image" value={value.url}
+        fallbackPreview={slot.fallback} onChange={url=>update({url})} onBusy={setUploading}
+        disabled={!canPublish || busy} draftState={dirty?undefined:waiting?"saved":published[id]?.url?"live":undefined} />
+      {value.url && <div className="admin-form-grid site-asset-alt">
+        <label>Alt text · English<input maxLength={200} value={value.altEn} disabled={blocked||!canPublish} onChange={e=>update({altEn:e.target.value})}/></label>
+        <label>Alt text · Hindi<input maxLength={200} value={value.altHi} disabled={blocked||!canPublish} onChange={e=>update({altHi:e.target.value})}/></label>
+      </div>}
+      <div className="admin-list-actions">
+        {canPublish && <><button className="button button-outline" type="button" disabled={blocked || !dirty} onClick={()=>void mutate("save")}>Save asset draft</button>
+        {saved[id] && !dirty && <a className="button button-outline" href={previewUrl.pathname+previewUrl.search+previewUrl.hash} target="_blank" rel="noopener noreferrer">Preview asset on site</a>}
+        <button className="button button-gold" type="button" disabled={blocked || dirty || !waiting} onClick={()=>void mutate("publish")}>Publish this asset</button>
+        {value.url && <button className="button button-outline" type="button" disabled={blocked} onClick={()=>{update(defaultVisual);setResetKey(n=>n+1);}}>Use default image</button>}</>}
+      </div>
+      {message && <p className="form-notice" role="status">{message}</p>}
+    </>}
+  </section>;
+}
+
 const adminPanels = [
   ["admin-home-content", "Homepage", "Cover & bilingual text", House],
   ["admin-page-content", "Site pages", "Portfolio, Services & more", Layers3],
-  ["asset-upload", "Portfolio media", "Projects, covers & files", Image],
+  ["admin-site-assets", "Website assets", "Tiles, thumbnails & brand", Image],
+  ["asset-upload", "Portfolio media", "Projects, covers & files", Film],
   ["admin-bookings", "Bookings", "Manage slots & requests", CalendarDays],
   ["admin-enquiries", "Enquiries", "Review project briefs", Inbox],
   ["admin-system", "Settings", "Status, access & history", Settings2],
@@ -1492,6 +1593,7 @@ function AdminDashboardPage() {
       <div className="admin-studio-panels">
       {visited.includes("admin-home-content") && <section aria-labelledby="nav-admin-home-content" hidden={panel !== "admin-home-content"}><AdminHomeContentEditor canPublish={adminRole === "owner"} /></section>}
       {visited.includes("admin-page-content") && <section id="admin-page-content" aria-labelledby="nav-admin-page-content" hidden={panel !== "admin-page-content"}><AdminSecondaryContentEditor canPublish={adminRole === "owner"} /></section>}
+      {visited.includes("admin-site-assets") && <section aria-labelledby="nav-admin-site-assets" hidden={panel !== "admin-site-assets"}><AdminVisualAssets canPublish={adminRole === "owner"} /></section>}
       {visited.includes("asset-upload") && <section aria-labelledby="nav-asset-upload" hidden={panel !== "asset-upload"}><AdminPortfolioManager canPublish={adminRole === "owner"} /></section>}
       {visited.includes("admin-bookings") && <section aria-labelledby="nav-admin-bookings" hidden={panel !== "admin-bookings"}><AdminBookingManager /></section>}
       {visited.includes("admin-enquiries") && <section id="admin-enquiries" aria-labelledby="nav-admin-enquiries" hidden={panel !== "admin-enquiries"} className="admin-content-surface">
@@ -1808,6 +1910,7 @@ type PublicProjectMedia = { id: string; project_id: string; media_type: string; 
 function PortfolioPageContent() {
   const language = getSiteLanguage();
   const content = usePublishedPageContent("portfolio");
+  const visualAssets=useSiteAssets();
   const [liveProjects, setLiveProjects] = useState<PublicProject[]>([]);
   const [liveMedia, setLiveMedia] = useState<PublicProjectMedia[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -1837,7 +1940,7 @@ function PortfolioPageContent() {
   }, []);
   const visibleProjects = selected ? liveProjects.filter(project => categoryMatches(selected.id, project.category_slug)) : liveProjects;
   const publishedImages = new Set(visibleProjects.map(project => project.cover_image_url));
-  const sampleProjects = projects.filter(project => !publishedImages.has(project.image) && (selected ? project.category.en === selected.title.en : project.featured));
+  const sampleProjects = projects.filter(project => !(publishedImages.has(project.image) && !visualAssets["sample-"+project.id]?.url) && (selected ? project.category.en === selected.title.en : project.featured));
   const categoryTitle = (slug: string) => {
     const category = categories.find(item => categoryMatches(item.id, slug));
     return category ? category.title[language] : slug.replaceAll("-", " ");
@@ -1849,7 +1952,7 @@ function PortfolioPageContent() {
       {["all", "photography", "videography", "editing"].map(key => <button type="button" key={key} className={group === key ? "filter-chip active" : "filter-chip"} aria-pressed={group === key} onClick={() => setGroup(key)}>{key === "all" ? (language === "hi" ? "सभी" : "All categories") : groupLabels[key]}</button>)}
     </div>
     <div className="category-grid edition-gallery">{categories.filter(item => group === "all" || item.group === group).map(item => <article className="category-card" key={item.id}>
-      <a className="category-image gallery-link" href={portfolioCategoryPath(item.id, language)} aria-label={item.title[language]} aria-current={selected?.id === item.id ? "location" : undefined}><img src={item.image} alt={item.imageAlt[language]} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span><span className="category-open" aria-hidden="true"><ArrowRight size={17}/></span></a>
+      <a className="category-image gallery-link" href={portfolioCategoryPath(item.id, language)} aria-label={item.title[language]} aria-current={selected?.id === item.id ? "location" : undefined}><img {...assetPhoto(visualAssets,"category-"+item.id,item.image,item.imageAlt[language],language)} loading="lazy" />{!visualAssets["category-"+item.id]?.url && <span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span>}<span className="category-open" aria-hidden="true"><ArrowRight size={17}/></span></a>
       <div className="category-card-copy"><h3>{item.title[language]}</h3><p>{groupLabels[item.group]}</p></div>
     </article>)}</div>
     <section id="portfolio-projects" className="page-section gallery-results" aria-labelledby="gallery-heading">
@@ -1878,7 +1981,7 @@ function PortfolioPageContent() {
         <h3>{language === "hi" ? "नमूना गैलरी" : "Sample gallery"}</h3>
         <p className="section-subtitle">{language === "hi" ? "ये डेमो तस्वीरें हैं, सत्यापित क्लाइंट प्रोजेक्ट नहीं।" : "These are demo visuals, not verified client projects."}</p>
         <div className="featured-grid">{sampleProjects.map(p => <article className="project-card" key={p.id}>
-          <div className="project-image"><img src={p.image} alt={p.imageAlt[language]} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span></div>
+          <div className="project-image"><img {...assetPhoto(visualAssets,"sample-"+p.id,p.image,p.imageAlt[language],language)} loading="lazy" /><span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span></div>
           <div className="project-card-copy"><h4>{p.title[language]}</h4><p>{p.category[language]}</p></div>
         </article>)}</div>
       </section>}

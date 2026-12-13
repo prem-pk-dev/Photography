@@ -139,3 +139,11 @@
 /* Public service cards align children to the start; admin records need the full row. */
 .admin-studio .service-card > :is(.admin-records,.admin-health-summary,.admin-list-actions,.asset-upload-card) {align-self:stretch;}
 .admin-studio .media-picker input[type="file"] {width:100%; height:100%;}
+.site-logo-image {display:block;width:100%;height:100%;max-width:36px;max-height:36px;object-fit:contain;}
+.asset-preview-banner {position:relative;z-index:26;padding:7px 14px;background:#332817;color:#ffe0ab;text-align:center;font-size:13px;}
+.site-assets-shortcuts {display:flex;flex-wrap:wrap;gap:1px 16px;width:100%;margin:8px 0 10px;}
+.site-assets-shortcuts a {min-height:44px;}
+.site-asset-selector {display:flex;align-items:flex-end;flex-wrap:wrap;gap:9px 12px;width:100%;margin-block:10px 3px;}
+.site-asset-selector label {display:grid;flex:1 1 250px;gap:7px;min-width:0;font-size:13px;}
+.site-asset-selector .admin-status-chip {align-self:center;}
+.admin-studio .site-asset-alt {width:100%;}
