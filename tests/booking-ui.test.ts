@@ -11,7 +11,9 @@ test("booking uses the studio date and displays times in IST",()=>{
 test("customer availability is fetched before login and submissions require a customer",()=>{
   const src=readFileSync("src/Pages.tsx","utf8");
   const booking=src.slice(src.indexOf("function CustomerBookingPage"),src.indexOf("function AdminBookingManager"));
-  assert.match(booking,/if\(!serviceReady\|\|!from\)return;/);
+  assert.match(booking,/fetch\("\/api\/booking\/slots\?/);
+  assert.match(booking,/fetch\("\/api\/customer\/session"/);
+  assert.doesNotMatch(booking,/\/api\/ready|serviceReady|readinessChecked/);
   assert.match(booking,/if\(busy\|\|!customer\|\|!slotId/);
   assert.match(booking,/controller\.abort/);
 });

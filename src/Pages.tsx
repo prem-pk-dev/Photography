@@ -1,19 +1,15 @@
+import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
 import {createSizedPhoto,PhotoSizingError,maxUploadBytes} from "./photoSizing";
 import {assetSlots, assetPhoto, type AssetMap, type AssetReplacement} from "./assetSlots";
-import {SiteLogo,useSiteAssets} from "./SiteAssets";
+import {useSiteAssets} from "./SiteAssets";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, Menu, X, House, Layers3, CalendarDays, Inbox, Settings2, History, ChevronDown, CircleAlert, Check, ExternalLink } from "lucide-react";
+import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, House, Layers3, CalendarDays, Inbox, Settings2, History, ChevronDown, CircleAlert, Check, ExternalLink } from "lucide-react";
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath, bookingStatus, slotDateLabel, slotTimeLabel, studioDate } from "./bookingUi";
 import { Showreel } from "./Showreel";
-
-const nav = [
-  ["Home", "/"], ["Portfolio", "/portfolio/"], ["Services", "/services/"],
-  ["About", "/about/"], ["Showreel", "/showreel/"], ["Contact", "/contact/"], ["Booking", bookingPath]
-];
 
 function getSiteLanguage(): "en" | "hi" {
   return new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en";
@@ -21,14 +17,7 @@ function getSiteLanguage(): "en" | "hi" {
 
 function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: string; children: React.ReactNode }) {
   const language = getSiteLanguage();
-  const [menuOpen, setMenuOpen] = useState(false);
   const params = new URLSearchParams(window.location.search);
-  const nextParams = new URLSearchParams(params);
-  nextParams.set("lang", language === "en" ? "hi" : "en");
-  const languageHref = window.location.pathname + "?" + nextParams.toString();
-  const labels: Record<string, string> = language === "hi"
-    ? { Home: "होम", Portfolio: "पोर्टफोलियो", Services: "सेवाएँ", About: "परिचय", Showreel: "शो-रील", Contact: "संपर्क", Booking: "बुकिंग" }
-    : {};
   const translatedEyebrow = language === "hi" ? ({
     "THE CREATIVE BEHIND THE LENS": "कैमरे के पीछे की रचनात्मकता",
     "WHAT WE CREATE": "हम क्या बनाते हैं",
@@ -41,38 +30,19 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   const publicPage = !["/admin", "/login", "/register"].includes(current);
   return <div className={publicPage ? `site-shell public-shell route-${current.replace(/^\//, "").replace(/[^a-z-]/g, "")}` : `site-shell admin-shell${current === "/admin" ? " admin-dashboard-shell" : ""}`}>
     <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
-    {publicPage ? <header className="site-header">
-      <a className="brand" href={localizedPath("/", language)} aria-label={language === "hi" ? "गोल्डन फिल्म्स होम" : "Golden Films home"}>
-        <span className="brand-mark"><SiteLogo fallback={<Aperture size={28} strokeWidth={1.6} />}/></span>
-        <span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span>
-      </a>
-      <button
-        className="mobile-menu-toggle"
-        type="button"
-        aria-label={menuOpen ? (language === "hi" ? "मेन्यू बंद करें" : "Close navigation") : (language === "hi" ? "मेन्यू खोलें" : "Open navigation")}
-        aria-expanded={menuOpen}
-        aria-controls="site-navigation"
-        onClick={() => setMenuOpen(open => !open)}
-      >
-        {menuOpen ? <X size={22} /> : <Menu size={22} />}
-      </button>
-      <nav id="site-navigation" className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label={language === "hi" ? "मुख्य नेविगेशन" : "Main navigation"}>
-        {nav.map(([label, href]) => <a key={href} href={localizedPath(href, language)} aria-current={current === (href.replace(/\/$/, "") || "/") ? "page" : undefined} onClick={() => setMenuOpen(false)}>{labels[label] || label}</a>)}
-      </nav>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <a className="button button-outline" href={languageHref} lang={language === "en" ? "hi" : "en"} aria-label={language === "en" ? "हिंदी में देखें" : "View in English"}>{language === "en" ? "हिंदी" : "English"}</a>
-        <a className="button button-gold header-cta" href={localizedPath(publicPage && current !== "/book" ? bookingPath : availabilityPath, language)}>{language === "hi" ? (publicPage && current !== "/book" ? "स्लॉट देखें" : "पूछताछ करें") : (publicPage && current !== "/book" ? "Check dates" : "Enquire")} <ArrowRight size={15} /></a>
-      </div>
-    </header> : <header className="admin-topbar">
+    {publicPage ? <PublicHeader language={language} current={current} /> : <header className="admin-topbar">
       <a className="brand" href="/admin/"><span className="brand-mark"><Aperture size={23} aria-hidden="true" /></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>STUDIO CONSOLE</small></span></a>
       <a className="button button-outline" href={localizedPath("/", language)}>{language === "hi" ? "वेबसाइट देखें" : "View site"}<ExternalLink size={15} aria-hidden="true" /></a>
     </header>}
     {params.get("preview") === "1" && <div className="demo-banner">{language === "hi" ? "ड्राफ़्ट प्रीव्यू — अप्रकाशित पेज सामग्री" : "Draft preview — unpublished page content"}</div>}
     <main id="main-content" tabIndex={-1} className="section-wrap inner-page">
-      <div className="edition-page-title"><p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1></div>{children}
-      {current !== "/admin" && <p style={{ marginTop: 48 }}><a className="button button-outline" href={localizedPath("/", language)}><ArrowLeft size={16} />{language === "hi" ? "होम पर वापस जाएँ" : "Back to Home"}</a></p>}
+      <div className="edition-page-title">
+        <p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1>
+        {publicPage && <span className="studio-masthead-mark" aria-hidden="true"><Aperture size={22} strokeWidth={1.3}/><small>GOLDEN FILMS</small></span>}
+      </div>{children}
+      {!publicPage && current !== "/admin" && <p style={{ marginTop: 48 }}><a className="button button-outline" href={localizedPath("/", language)}><ArrowLeft size={16} />{language === "hi" ? "होम पर वापस जाएँ" : "Back to Home"}</a></p>}
     </main>
-    {current !== "/admin" && <footer className="section-wrap" style={{ paddingTop: 24, paddingBottom: 24 }}>GOLDEN FILMS · {language === "hi" ? "फोटोग्राफी · फिल्में · एडिटिंग" : "Photography · Films · Editing"}</footer>}
+    {publicPage && <PublicFooter language={language}/>}
   </div>;
 }
 
@@ -1676,22 +1646,10 @@ function CustomerBookingPage() {
   const [bookings,setBookings] = useState<CustomerBooking[]>([]);
   const [notice,setNotice] = useState("");
   const [busy,setBusy] = useState(false);
-  const [serviceReady,setServiceReady] = useState(false);
-  const [readinessChecked,setReadinessChecked] = useState(false);
   const [checkingSession,setCheckingSession] = useState(true);
-  const [slotState,setSlotState] = useState<"loading"|"ready"|"error">("loading");
+  const [slotState,setSlotState] = useState<"loading"|"ready"|"error"|"unavailable">("loading");
   const [slotsVersion,setSlotsVersion] = useState(0);
   const [historyError,setHistoryError] = useState(false);
-  useEffect(()=>{
-    const controller=new AbortController();
-    fetch("/api/ready",{cache:"no-store",signal:controller.signal}).then(async r=>{
-      if(!r.ok)return false;
-      const d=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean}};
-      return d.readiness==="ready"&&d.capabilities?.customerBooking===true;
-    }).then(ready=>{if(!controller.signal.aborted)setServiceReady(ready);}).catch(()=>undefined)
-      .finally(()=>{if(!controller.signal.aborted)setReadinessChecked(true);});
-    return ()=>controller.abort();
-  },[]);
   const loadBookings = async (signal?: AbortSignal) => {
     try{
       const r = await fetch("/api/customer/bookings",{credentials:"same-origin",cache:"no-store",signal});
@@ -1700,29 +1658,40 @@ function CustomerBookingPage() {
       if(!signal?.aborted){setBookings(d.bookings||[]);setHistoryError(false);}
     }catch{if(!signal?.aborted)setHistoryError(true);}
   };
+  // Fetch the customer session and public slots independently. The slots
+  // endpoint is the source of truth; the general readiness probe is admin-only.
   useEffect(()=>{
-    if(!serviceReady)return;
     const controller=new AbortController();
+    const timeout=window.setTimeout(()=>{setCheckingSession(false);controller.abort();},12000);
     fetch("/api/customer/session",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
       .then(async r=>r.ok?r.json():null).then(d=>{
         if(d?.customer&&!controller.signal.aborted){setCustomer(d.customer);void loadBookings(controller.signal);}
-      }).catch(()=>undefined).finally(()=>{if(!controller.signal.aborted)setCheckingSession(false);});
-    return ()=>controller.abort();
-  },[serviceReady]);
+      }).catch(()=>undefined).finally(()=>{
+        window.clearTimeout(timeout);
+        if(!controller.signal.aborted)setCheckingSession(false);
+      });
+    return ()=>{window.clearTimeout(timeout);controller.abort();};
+  },[]);
   useEffect(()=>{
-    if(!serviceReady||!from)return;
-    const controller=new AbortController();
-    setSlotState("loading");
-    const until = new Date(from+"T00:00:00Z");
+    if(!from)return;
+    const until=new Date(from+"T00:00:00Z");
     if(Number.isNaN(until.getTime())){setSlotState("error");return;}
     until.setUTCDate(until.getUTCDate()+60);
-    const params = new URLSearchParams({service,from,to:until.toISOString().slice(0,10)});
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>{setSlots([]);setSlotId("");setSlotState("error");controller.abort();},12000);
+    setSlotState("loading");
+    const params=new URLSearchParams({service,from,to:until.toISOString().slice(0,10)});
     fetch("/api/booking/slots?"+params.toString(),{cache:"no-store",signal:controller.signal})
-      .then(async r=>{if(!r.ok)throw new Error();return r.json() as Promise<{slots:BookingSlot[]}>;})
-      .then(d=>{if(!controller.signal.aborted){const list=d.slots??[];setSlots(list);setSlotId(p=>list.some(s=>s.id===p)?p:"");setSlotState("ready");}})
-      .catch(()=>{if(!controller.signal.aborted){setSlots([]);setSlotId("");setSlotState("error");}});
-    return ()=>controller.abort();
-  },[serviceReady,service,from,slotsVersion]);
+      .then(async r=>{
+        if(r.status===503){if(!controller.signal.aborted){setSlots([]);setSlotId("");setSlotState("unavailable");}return null;}
+        if(!r.ok)throw new Error();
+        return r.json() as Promise<{slots:BookingSlot[]}>;
+      })
+      .then(d=>{if(d&&!controller.signal.aborted){const list=d.slots??[];setSlots(list);setSlotId(p=>list.some(s=>s.id===p)?p:"");setSlotState("ready");}})
+      .catch(()=>{if(!controller.signal.aborted){setSlots([]);setSlotId("");setSlotState("error");}})
+      .finally(()=>window.clearTimeout(timeout));
+    return ()=>{window.clearTimeout(timeout);controller.abort();};
+  },[service,from,slotsVersion]);
   const failText=(code:string)=>code==="invalid_credentials"?t("Email or password is incorrect.","ईमेल या पासवर्ड सही नहीं है।")
     :code==="email_already_registered"?t("This email already has an account. Sign in instead.","इस ईमेल का खाता पहले से है। साइन इन करें।")
     :code==="slot_unavailable"||code==="slot_already_requested"?t("That time is no longer available. Choose another slot.","यह समय अब उपलब्ध नहीं है। दूसरा स्लॉट चुनें।")
@@ -1730,7 +1699,7 @@ function CustomerBookingPage() {
     :code==="validation_failed"?t("Check the details you entered and try again.","दी गई जानकारी जाँचकर फिर कोशिश करें।")
     :t("Could not finish right now. Please try again.","अभी पूरा नहीं हो सका। फिर कोशिश करें।");
   const auth = async (e:FormEvent<HTMLFormElement>) => {
-    e.preventDefault();if(busy)return;setBusy(true);setNotice("");
+    e.preventDefault();if(busy||checkingSession||slotState==="unavailable")return;setBusy(true);setNotice("");
     try{
       const r=await fetch("/api/customer/"+mode,{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({fullName:name,email,phone,password})});
       const d=await r.json();if(!r.ok)throw new Error(d.error||"account_failed");
@@ -1761,10 +1730,11 @@ function CustomerBookingPage() {
     }catch{setNotice(t("Sign out failed. Try again.","साइन आउट नहीं हुआ। फिर कोशिश करें।"));}finally{setBusy(false);}
   };
   const heading=t("Request a photography slot","फोटोग्राफी स्लॉट का अनुरोध करें");
-  if(!readinessChecked)return <SiteFrame eyebrow={t("CUSTOMER BOOKING","ग्राहक बुकिंग")} title={t("Booking availability","बुकिंग की उपलब्धता")}><p role="status">{t("Checking booking service availability…","बुकिंग सेवा की उपलब्धता जाँची जा रही है…")}</p></SiteFrame>;
-  if(!serviceReady)return <SiteFrame eyebrow={unavailableCopy.eyebrow} title={unavailableCopy.title}><div className="service-card"><p>{unavailableCopy.description}</p><a className="button button-gold" href={localizedPath(availabilityPath,language)}>{t("Check availability","उपलब्धता पूछें")} <ArrowRight size={15}/></a></div></SiteFrame>;
   return <SiteFrame eyebrow={t("THE GOLDEN FILMS BOOKING DESK","गोल्डन फिल्म्स बुकिंग")} title={heading}>
     <p className="booking-intro">{t("Choose a time, sign in, and send your request. Golden Films confirms it manually. No online payment.","समय चुनें, साइन इन करें और अनुरोध भेजें। Golden Films पुष्टि करेगा। कोई ऑनलाइन पेमेंट नहीं।")}</p>
+    <ol className="booking-steps" aria-label={t("Booking steps","बुकिंग के चरण")}>
+      <li><span>01</span>{t("Choose a slot","स्लॉट चुनें")}</li><li><span>02</span>{t("Sign in","साइन इन करें")}</li><li><span>03</span>{t("Send request","अनुरोध भेजें")}</li>
+    </ol>
     <div className="booking-layout">
       <section className="service-card booking-card" aria-labelledby="slots-heading">
         <p className="eyebrow">01 · {t("Availability","उपलब्धता")}</p><h2 id="slots-heading">{t("Choose your time","अपना समय चुनें")}</h2>
@@ -1772,7 +1742,8 @@ function CustomerBookingPage() {
           <label>{t("Service","सेवा")}<select disabled={busy} value={service} onChange={e=>{setService(e.target.value);setSlotId("");}}>{bookingServices.map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</select></label>
           <label>{t("Starting from","इस तारीख से")}<input disabled={busy} type="date" min={studioDate()} value={from} onChange={e=>{if(e.target.value){setFrom(e.target.value);setSlotId("");}}}/></label>
         </div>
-        {slotState==="loading"&&<p role="status">{t("Loading slots…","स्लॉट लोड हो रहे हैं…")}</p>}
+        {slotState==="loading"&&<div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Loading available slots…","उपलब्ध स्लॉट लोड हो रहे हैं…")}</div>}
+        {slotState==="unavailable"&&<div className="booking-empty" role="status"><p>{unavailableCopy.description}</p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Ask about dates","उपलब्धता पूछें")} <ArrowRight size={15}/></a><button type="button" className="button button-outline" onClick={()=>setSlotsVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
         {slotState==="error"&&<div role="status"><p>{t("Could not load availability.","उपलब्धता लोड नहीं हुई।")}</p><button type="button" className="button button-outline" onClick={()=>setSlotsVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
         {slotState==="ready"&&slots.length===0&&<p className="booking-empty">{t("No slots for this selection. Try a different service or date.","इस विकल्प के लिए कोई स्लॉट नहीं है। दूसरी सेवा या तारीख चुनें।")}</p>}
         {slotState==="ready"&&slots.length>0&&<fieldset className="booking-slot-list"><legend>{t("Available slots · IST","उपलब्ध स्लॉट · IST")}</legend>{slots.map(s=><label className="booking-slot" key={s.id}>
@@ -1782,7 +1753,7 @@ function CustomerBookingPage() {
       </section>
       <section className="service-card booking-card" id="booking-account" aria-labelledby="account-heading">
         <p className="eyebrow">02 · {t(customer?"Booking request":"Your account",customer?"बुकिंग अनुरोध":"आपका खाता")}</p>
-        {checkingSession?<p role="status">{t("Checking your session…","सेशन जाँचा जा रहा है…")}</p>:!customer?<><h2 id="account-heading">{t("Continue with an account","खाते से आगे बढ़ें")}</h2>
+        {slotState==="unavailable" ? <><h2 id="account-heading">{t("Online booking paused","ऑनलाइन बुकिंग अभी उपलब्ध नहीं")}</h2><p>{t("You can still contact Golden Films to ask about a date.","तारीख पूछने के लिए Golden Films से संपर्क कर सकते हैं।")}</p></> : checkingSession?<><h2 id="account-heading">{t("Your booking account","आपका बुकिंग खाता")}</h2><div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking your session…","सेशन जाँचा जा रहा है…")}</div></>:!customer?<><h2 id="account-heading">{t("Continue with an account","खाते से आगे बढ़ें")}</h2>
           <div className="filter-row" role="group" aria-label={t("Account options","खाते के विकल्प")}>
             <button type="button" className={"filter-chip "+(mode==="register"?"active":"")} aria-pressed={mode==="register"} disabled={busy} onClick={()=>{setMode("register");setPassword("");setNotice("");}}>{t("Create account","खाता बनाएँ")}</button>
             <button type="button" className={"filter-chip "+(mode==="login"?"active":"")} aria-pressed={mode==="login"} disabled={busy} onClick={()=>{setMode("login");setPassword("");setNotice("");}}>{t("Sign in","साइन इन")}</button>

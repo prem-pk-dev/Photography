@@ -15,8 +15,9 @@ test("localizedPath preserves query parameters and adds or removes the selected 
 });
 
 test("public navigation keeps Hindi selected across home, portfolio, contact and services", () => {
-  assert.match(pages, /href={localizedPath\("\/", language\)}/);
-  assert.match(pages, /href={localizedPath\(href, language\)}/);
+  const chrome = readFileSync("src/PublicChrome.tsx", "utf8");
+  assert.match(chrome, /href={localizedPath\("\/",language\)}/);
+  assert.match(chrome, /href={localizedPath\(href,language\)}/);
   assert.match(pages, /href={localizedPath\("\/portfolio", language\)}/);
   assert.match(pages, /href={localizedPath\("\/contact", language\)}/);
   assert.match(pages, /href={localizedPath\("\/services", language\)}/);

@@ -1,10 +1,11 @@
+import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {assetPhoto, homeAboutPhoto, homeAboutAlt} from "./assetSlots";
-import {SiteLogo,useSiteAssets} from "./SiteAssets";
+import {useSiteAssets} from "./SiteAssets";
 import { useEffect, useMemo, useState } from "react";
 import {
   Aperture, ArrowDownRight, ArrowRight, CalendarDays, Camera, Check, Clapperboard, Play,
-  Film, Image as ImageIcon, Languages, Menu, MessageCircle, Send, Sparkles,
-  WandSparkles, X
+  Film, Image as ImageIcon, MessageCircle, Send,
+  WandSparkles
 } from "lucide-react";
 import { categories, heroImage, projects, type Language, type PortfolioGroup } from "./data";
 import { applySeoMetadata } from "./seo";
@@ -144,9 +145,8 @@ const services = [
 const filterKeys = ["all", "photography", "videography", "editing"] as const;
 export default function App() {
   const visualAssets=useSiteAssets();
-  const [language, setLanguage] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
+  const [language] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [reelContent, setReelContent] = useState<Record<string, string>>({});
   useEffect(() => {
     const controller = new AbortController();
@@ -204,7 +204,6 @@ export default function App() {
 
   const jumpToCategories = (filter: PortfolioGroup | "all" = "all") => {
     setActiveFilter(filter);
-    setMenuOpen(false);
     document.getElementById("categories")?.scrollIntoView({ behavior: "smooth" });
   };
 
@@ -212,30 +211,7 @@ export default function App() {
     <div className="site-shell public-shell public-home">
       <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
       {isDraftPreview && <div className="demo-banner">Draft preview — unpublished homepage content</div>}
-      <header className="site-header">
-        <a className="brand" href="#home" aria-label="Golden Films home">
-          <span className="brand-mark"><SiteLogo fallback={<Aperture size={28} strokeWidth={1.6} />}/></span>
-          <span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span>
-        </a>
-        <button className="mobile-menu-toggle" type="button" aria-label={language === "hi" ? (menuOpen ? "मेन्यू बंद करें" : "मेन्यू खोलें") : (menuOpen ? "Close navigation" : "Open navigation")} aria-controls="home-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
-          {menuOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
-        <nav id="home-navigation" className={`main-nav ${menuOpen ? "is-open" : ""}`} aria-label={language === "hi" ? "मुख्य नेविगेशन" : "Main navigation"}>
-          {t.nav.map((label, index) => {
-            const routes = ["/", "/portfolio/", "/services/", "/about/", "/showreel/", "/contact/", bookingPath];
-            return <a key={routes[index]} href={localizedPath(routes[index], language)} aria-current={index === 0 ? "page" : undefined} onClick={() => setMenuOpen(false)}>{label}</a>;
-          })}
-        </nav>
-        <div className="header-actions">
-          <div className="language-toggle" aria-label="Choose language">
-            <Languages size={15} aria-hidden="true" />
-            <button type="button" className={language === "en" ? "active" : ""} onClick={() => setLanguage("en")} aria-pressed={language === "en"}>EN</button>
-            <span aria-hidden="true">/</span>
-            <button type="button" className={language === "hi" ? "active" : ""} onClick={() => setLanguage("hi")} aria-pressed={language === "hi"}>हिंदी</button>
-          </div>
-          <a className="button button-gold header-cta" href={localizedPath(bookingPath, language)}>{language === "hi" ? "स्लॉट देखें" : "Check dates"}<ArrowRight size={15} /></a>
-        </div>
-      </header>
+      <PublicHeader language={language} current="/" />
 
       <main id="main-content" tabIndex={-1}>
         <section className="hero section-wrap" id="home">
@@ -371,13 +347,7 @@ export default function App() {
         </section>
       </main>
 
-      <footer className="site-footer section-wrap">
-        <div className="footer-brand"><a className="brand" href="#home"><span className="brand-mark"><SiteLogo fallback={<Aperture size={25} />}/></span><span className="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a><p>{t.footerLine}</p><span className="footer-demo"><Sparkles size={13} /> {t.demo}</span></div>
-        <div className="footer-column"><h3>{t.quickLinks}</h3><a href="#home">{t.nav[0]}</a><a href={localizedPath("/portfolio/", language)}>{t.nav[1]}</a><a href="#featured">{t.featuredTitle}</a><a href="#about">{t.nav[3]}</a></div>
-        <div className="footer-column"><h3>{t.services}</h3>{services.map((item) => <button type="button" key={item.id} onClick={() => jumpToCategories(item.id.includes("editing") ? "editing" : item.id as PortfolioGroup)}>{item.title[language]}</button>)}</div>
-        <div className="footer-column"><h3>{t.contact}</h3><a href={localizedPath(availabilityPath, language)}>{t.contactSunil}</a><a href="https://wa.me/918949800427" target="_blank" rel="noreferrer">WhatsApp · +91 89498 00427</a><a href="tel:+918949800427">Call us</a><a href="mailto:prem92006@gmail.com">prem92006@gmail.com</a></div>
-        <div className="footer-bottom"><span>© {new Date().getFullYear()} Golden Films</span><span>{t.allRights}</span><a href="#home">Back to top ↑</a></div>
-      </footer>
+      <PublicFooter language={language} />
     </div>
   );
 }
