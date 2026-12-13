@@ -1,5 +1,5 @@
 import {createContext, useContext, useEffect, useState, type ReactNode} from "react";
-import {assetSlots, defaultBrandLogo, type AssetMap} from "./assetSlots";
+import {assetSlots, defaultBrandFavicon, defaultBrandLogo, type AssetMap} from "./assetSlots";
 
 const SiteAssetsContext=createContext<AssetMap>({});
 export const useSiteAssets = () => useContext(SiteAssetsContext);
@@ -31,7 +31,7 @@ export function SiteAssetsProvider({children}:{children:ReactNode}) {
     const icon=assets["brand-favicon"]?.url;
     const link=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!icon || !link) return;
-    const defaultHref=link.getAttribute("href") || "/favicon.svg";
+    const defaultHref=link.getAttribute("href") || defaultBrandFavicon;
     const defaultType=link.getAttribute("type");
     link.href=icon;
     link.removeAttribute("type");
