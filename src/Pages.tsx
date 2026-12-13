@@ -1138,6 +1138,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
           {uploadFile && <p className="media-picked">{uploadFile.name} · {(uploadFile.size / (1024 * 1024)).toFixed(2)} MiB</p>}
         </div>
       </div>
+      {uploadFile && !videoUpload && <PhotoSizer file={uploadFile} source={projectUploadPreview} size={uploadPhotoSize.size} setSize={uploadPhotoSize.setSize} preset={uploadIsCover?"cover":"tile"} disabled={saving}/>}
       <div className="services-grid" style={{ marginTop: 16 }}>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Alt text · English
           <input maxLength={250} value={uploadAltEn} onChange={e => setUploadAltEn(e.target.value)} style={{ padding: 10, background: "#111416", color: "#eee", border: "1px solid #45413a" }} />
