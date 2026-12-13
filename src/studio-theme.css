@@ -1,28 +1,7 @@
+@import "./studio-tokens.css";
+
 /* Golden Films: the brand palette is shared by public pages and the owner console.
    Gold is always the primary action; status colors are reserved for feedback. */
-:root {
-  --gold:#b28743;
-  --gold-bright:#edc27b;
-  --studio-gold-hover:#ffda99;
-  --studio-gold-border:#976626;
-  --studio-gold-soft:#f1e0ba;
-  --studio-paper:#f5efe5;
-  --studio-surface:#fffaf3;
-  --studio-ink:#2a1b22;
-  --studio-muted:#65535a;
-  --studio-rule:#6a472f38;
-  --studio-wine:#64283b;
-  --studio-wine-dark:#482033;
-  --studio-bronze:#a36e44;
-  --studio-deep:#261920;
-  --studio-dark-surface:#34232b;
-  --studio-dark-field:#21161c;
-  --studio-dark-line:#6f514a;
-  --studio-dark-muted:#d8c6bc;
-  --studio-dark-text:#fff4e5;
-  --studio-dark-gold-soft:#50372b;
-  --studio-control-radius:8px;
-}
 .site-shell {
   --studio-outline-fg:var(--studio-wine-dark);
   --studio-outline-edge:#896957;

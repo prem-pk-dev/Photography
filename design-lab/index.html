@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, follow">
+  <title>Golden Films · Design Lab</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script type="module" src="/src/design-lab.ts"></script>
+</head>
+<body>
+  <header class="lab-bar"><a href="/" class="lab-brand">GOLDEN <b>FILMS</b></a><a href="/">Back to the website <span aria-hidden="true">↗</span></a></header>
+  <main class="lab-wrap">
+    <header class="lab-intro">
+      <p class="lab-kicker">STUDIO SYSTEM / 01</p>
+      <h1>Design Lab<span>.</span></h1>
+      <p>Try Golden Films’ gold accents, responsive cards, and interactive states without changing the website or saving any data.</p>
+    </header>
+    <form id="lab-controls" class="lab-controls" autocomplete="off" aria-label="Preview settings">
+      <fieldset><legend>Preview surface</legend>
+        <label><input type="radio" name="surface" value="portfolio" checked><span>Portfolio</span></label>
+        <label><input type="radio" name="surface" value="admin"><span>Admin</span></label>
+      </fieldset>
+      <fieldset><legend>Preview width</legend>
+        <label><input type="radio" name="width" value="wide" checked><span>Wide</span></label>
+        <label><input type="radio" name="width" value="narrow"><span>Narrow</span></label>
+      </fieldset>
+      <label class="lab-toggle"><input type="checkbox" name="effects" checked><span>Decorative effects</span></label>
+      <button type="reset" class="lab-reset">Reset preview</button>
+    </form>
+    <div class="lab-status" id="lab-status" role="status">Portfolio · Wide</div>
+    <div class="lab-stage" id="lab-stage" data-surface="portfolio" data-width="wide" data-effects="on">
+      <section id="lab-portfolio" class="lab-view" aria-labelledby="lab-portfolio-title">
+        <header><p class="lab-kicker">SAMPLE LAYOUT · NO CLIENT MEDIA</p><h2 id="lab-portfolio-title">Stories in frames.</h2></header>
+        <div class="lab-grid">
+          <article class="lab-card"><div class="lab-art lab-orbit" aria-hidden="true"><span>01</span></div><div><h3>The still</h3><p>Photography · warm daylight</p></div></article>
+          <article class="lab-card"><div class="lab-art lab-reel" aria-hidden="true"><span>02</span></div><div><h3>The moving image</h3><p>Film · editorial cut</p></div></article>
+          <article class="lab-card"><div class="lab-art lab-grade" aria-hidden="true"><span>03</span></div><div><h3>The final grade</h3><p>Editing · colour and rhythm</p></div></article>
+        </div>
+      </section>
+      <section id="lab-admin" class="lab-view lab-admin" aria-labelledby="lab-admin-title" hidden>
+        <header><p class="lab-kicker">SIMULATED WORKSPACE</p><h2 id="lab-admin-title">Asset editor.</h2></header>
+        <div class="lab-admin-grid">
+          <article class="lab-card"><div class="lab-art lab-reel" aria-hidden="true"><span>01</span></div><div><h3>Cover preview</h3><p>Preview only · no upload</p></div></article>
+          <div class="lab-inspector">
+            <span class="lab-chip">Preview mode</span>
+            <label for="lab-caption">Caption</label>
+            <input id="lab-caption" type="text" maxlength="80" placeholder="Enter a sample caption">
+            <p id="lab-caption-preview">Your caption preview appears here.</p>
+            <details><summary>What changes?</summary><p>Only this demo title. Real files, drafts and bookings are untouched.</p></details>
+          </div>
+        </div>
+      </section>
+    </div>
+    <noscript><p>Enable JavaScript to switch the sample layout. The portfolio preview is still available.</p></noscript>
+  </main>
+</body>
+</html>
