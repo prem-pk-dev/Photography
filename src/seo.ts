@@ -36,6 +36,18 @@ const pageCopy: Record<string, { en: [string, string]; hi: [string, string] }> =
     en: ["Contact Golden Films", "Get in touch with Golden Films about photography, videography, editing and creative projects. Contact details shown on this preview are temporary."],
     hi: ["Golden Films से संपर्क करें", "फोटोग्राफी, वीडियोग्राफी, एडिटिंग और क्रिएटिव प्रोजेक्ट के लिए Golden Films से संपर्क करें। इस प्रीव्यू पर दिखाई गई संपर्क जानकारी अस्थायी है।"]
   },
+  "/admin": {
+    en: ["Studio Admin — Golden Films", "Private Golden Films studio workspace."],
+    hi: ["स्टूडियो एडमिन — Golden Films", "गोल्डन फिल्म्स का निजी स्टूडियो वर्कस्पेस।"]
+  },
+  "/login": {
+    en: ["Admin sign-in — Golden Films", "Sign in to the private studio workspace."],
+    hi: ["एडमिन साइन-इन — Golden Films", "निजी स्टूडियो वर्कस्पेस में साइन इन करें।"]
+  },
+  "/register": {
+    en: ["Admin setup — Golden Films", "Private studio setup information."],
+    hi: ["एडमिन सेटअप — Golden Films", "निजी स्टूडियो सेटअप की जानकारी।"]
+  },
   "/book": {
     en: ["Photography Booking — Golden Films", "View availability and request a photography slot. Golden Films confirms requests manually. No online payment."],
     hi: ["फोटोग्राफी बुकिंग — Golden Films", "उपलब्धता देखें और फोटोग्राफी स्लॉट का अनुरोध करें। Golden Films पुष्टि करेगा। कोई ऑनलाइन पेमेंट नहीं।"]

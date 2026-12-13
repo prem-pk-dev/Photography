@@ -50,3 +50,10 @@ test("booking unavailable page copy is localized in English and Hindi", async ()
   assert.match(hindi.description, /बुकिंग सेवा तैयार होने तक ऑनलाइन बुकिंग/);
   assert.match(hindi.description, /कोई खाता या बुकिंग अनुरोध सबमिट नहीं किया गया है/);
 });
+
+test("known Admin pages have real browser titles but stay private", () => {
+  for (const path of ["/admin", "/login", "/register"]) {
+    assert.doesNotMatch(getSeoMetadata(path).title, /not found/i);
+    assert.equal(getSeoMetadata(path).robots, "noindex,nofollow");
+  }
+});

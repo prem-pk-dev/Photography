@@ -1,4 +1,5 @@
 /* Base Golden Films brand tokens shared by the site and the design lab. */
+@layer studio.foundation {
 :root {
   --gold:#b28743;
   --gold-bright:#edc27b;
@@ -21,4 +22,16 @@
   --studio-dark-text:#fff4e5;
   --studio-dark-gold-soft:#50372b;
   --studio-control-radius:8px;
+}
+  :root {
+    --studio-line-emphasis:#946134;
+    --studio-frame-edge:#edc27b9c;
+    --studio-hairline:#dcc5a77a;
+    --studio-warm-wash:#ead1a64a;
+    --studio-light-shadow:0 1px 2px #351c1910,0 14px 32px #4b302a0d;
+    --studio-dark-shadow:0 3px 6px #140d112b,0 15px 40px #140d113b;
+    --studio-frame-radius:clamp(12px,1.25vw,18px);
+    --studio-component-gap:clamp(10px,1.3vw,20px);
+    --studio-spring:cubic-bezier(.24,.76,.32,1.13);
+  }
 }

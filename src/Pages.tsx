@@ -82,8 +82,8 @@ function AdminLoginPage() {
   };
 
   return <SiteFrame eyebrow="SECURE ADMIN AREA" title="Admin Login">
-    <div className="service-card" style={{ maxWidth: 520 }}>
-      <LockKeyhole size={30}/><h2>Sign in to Golden Films</h2>
+    <div className="service-card studio-auth-card">
+      <LockKeyhole size={30} aria-hidden="true"/><h2>Sign in to Golden Films</h2>
       <p className="section-subtitle">Use the owner account configured by the site administrator. Public registration is disabled.</p>
       <form className="enquiry-form" onSubmit={submit} style={{ marginTop: 24 }}>
         <label style={{ display: "grid", gap: 8, marginBottom: 16 }}>
