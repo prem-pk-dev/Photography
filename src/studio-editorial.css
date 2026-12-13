@@ -179,3 +179,12 @@
   border-color:var(--studio-dark-line);background:var(--studio-dark-field);
 }
 .admin-shell .studio-auth-card .button-gold {min-block-size:46px;}
+
+/* Bright user-supplied covers still need a dark text zone on phones. */
+@media (max-width:560px) {
+  .public-home .hero-image-shade {
+    background:
+      linear-gradient(180deg,#170e17bf 0%,#170e17c7 52%,#170e1740 76%,#170e17c9 100%),
+      linear-gradient(95deg,#21111a91,transparent 95%);
+  }
+}
