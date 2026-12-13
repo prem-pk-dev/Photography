@@ -21,5 +21,13 @@ test("public navigation keeps Hindi selected across home, portfolio, contact and
   assert.match(pages, /href={localizedPath\("\/portfolio", language\)}/);
   assert.match(pages, /href={localizedPath\("\/contact", language\)}/);
   assert.match(pages, /href={localizedPath\("\/services", language\)}/);
-  assert.match(pages, /localizedPath\("\/contact\?service=" \+ encodeURIComponent\(title\), language\)/);
+  assert.match(pages, /localizedPath\("\/contact\/\?service=" \+ id \+ "#enquiry", language\)/);
+});
+
+test("service offers use stable enquiry IDs in both languages", () => {
+  const offers = pages.slice(pages.indexOf("  const offers ="), pages.indexOf("  const process =", pages.indexOf("  const offers =")));
+  for (const id of ["photography", "videography", "photo-editing", "video-editing"]) {
+    assert.equal(offers.split('{ id: "' + id + '"').length - 1, 2);
+    assert.equal(localizedPath("/contact/?service=" + id + "#enquiry", "hi"), "/contact/?service=" + id + "&lang=hi#enquiry");
+  }
 });
