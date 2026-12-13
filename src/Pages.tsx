@@ -31,6 +31,10 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   } as Record<string, string>)[eyebrow] || eyebrow : eyebrow;
   const current = window.location.pathname.replace(/\/$/, "") || "/";
   const publicPage = !["/admin", "/login", "/register"].includes(current);
+  const PageMark = ({
+    "/portfolio": Image, "/services": Layers3, "/about": Aperture,
+    "/showreel": Film, "/contact": Inbox, "/book": CalendarDays,
+  } as Record<string, typeof Aperture>)[current] || Aperture;
   return <div className={publicPage ? `site-shell public-shell route-${current.replace(/^\//, "").replace(/[^a-z-]/g, "")}` : `site-shell admin-shell${current === "/admin" ? " admin-dashboard-shell" : ""}`}>
     <a className="skip-link" href="#main-content">{language === "hi" ? "मुख्य सामग्री पर जाएँ" : "Skip to content"}</a>
     {publicPage ? <PublicHeader language={language} current={current} /> : <header className="admin-topbar">
@@ -41,7 +45,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
     <main id="main-content" tabIndex={-1} className="section-wrap inner-page">
       <div className="edition-page-title">
         <p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1>
-        {publicPage && <span className="studio-masthead-mark" aria-hidden="true"><Aperture size={22} strokeWidth={1.3}/><small>GOLDEN FILMS</small></span>}
+        {publicPage && <span className="studio-masthead-mark" aria-hidden="true"><PageMark size={24} strokeWidth={1.45}/><small>GOLDEN FILMS</small></span>}
       </div>{children}
       {!publicPage && current !== "/admin" && <p style={{ marginTop: 48 }}><a className="button button-outline" href={localizedPath("/", language)}><ArrowLeft size={16} />{language === "hi" ? "होम पर वापस जाएँ" : "Back to Home"}</a></p>}
     </main>
