@@ -12,3 +12,11 @@ test("public booking shows the desk while the real booking endpoint loads, and f
   assert.doesNotMatch(booking,/\/api\/ready/);
   assert.match(source.slice(source.indexOf("function AdminBookingManager")),/capabilities\?\.customerBooking!==true/);
 });
+
+test("empty booking availability links to the existing enquiry form with the selected service", () => {
+  const source = readFileSync("src/Pages.tsx", "utf8");
+  const empty = source.slice(source.indexOf('slotState==="ready"&&slots.length===0'), source.indexOf('slotState==="ready"&&slots.length>0'));
+  assert.ok(empty.includes('localizedPath("/contact/?service="+service+"#enquiry",language)'));
+  assert.match(empty, /Ask the studio about a date/);
+  assert.match(empty, /तारीख के बारे में स्टूडियो से पूछें/);
+});
