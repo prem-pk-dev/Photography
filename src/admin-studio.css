@@ -147,3 +147,16 @@
 .site-asset-selector label {display:grid;flex:1 1 250px;gap:7px;min-width:0;font-size:13px;}
 .site-asset-selector .admin-status-chip {align-self:center;}
 .admin-studio .site-asset-alt {width:100%;}
+.photo-sizer {display:grid;gap:9px;min-width:0;width:100%;padding:12px;margin-block:4px 10px;border:1px solid var(--admin-line);border-radius:9px;background:#15171c;}
+.photo-sizer-heading {display:flex;align-items:center;gap:7px;color:var(--admin-accent);font-size:13px;}
+.admin-studio .photo-sizer label {display:grid;gap:4px;min-width:0;font-size:12px;}
+.admin-studio .photo-sizer select {width:100%;}
+.photo-size-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;}
+.admin-studio .photo-size-fields input {width:100%;min-width:0;}
+.admin-studio .photo-size-fields input[type="range"] {min-height:36px;cursor:pointer;accent-color:var(--admin-accent);}
+.admin-studio .photo-sizing-note {font-size:12px;color:var(--admin-muted);line-height:1.4;margin:0;}
+.photo-size-probe {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+.photo-output {display:grid;justify-items:start;gap:5px;margin:0;min-width:0;}
+.photo-output-canvas {max-width:100%;position:relative;border-radius:6px;overflow:hidden;background:#101216;}
+.photo-output-canvas img {position:absolute;inset:0;width:100%;height:100%;display:block;}
+.photo-output figcaption {font-size:11px;color:var(--admin-muted);}
