@@ -1793,7 +1793,10 @@ function CustomerBookingPage() {
         {slotState==="loading"&&<div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Loading available slots…","उपलब्ध स्लॉट लोड हो रहे हैं…")}</div>}
         {slotState==="unavailable"&&<div className="booking-empty" role="status"><p>{unavailableCopy.description}</p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Ask about dates","उपलब्धता पूछें")} <ArrowRight size={15}/></a><button type="button" className="button button-outline" onClick={()=>setSlotsVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
         {slotState==="error"&&<div role="status"><p>{t("Could not load availability.","उपलब्धता लोड नहीं हुई।")}</p><button type="button" className="button button-outline" onClick={()=>setSlotsVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
-        {slotState==="ready"&&slots.length===0&&<p className="booking-empty">{t("No slots for this selection. Try a different service or date.","इस विकल्प के लिए कोई स्लॉट नहीं है। दूसरी सेवा या तारीख चुनें।")}</p>}
+        {slotState==="ready"&&slots.length===0&&<div className="booking-empty">
+          <p role="status">{t("No online slots match this selection. Try a different date or ask the studio about availability.","इस विकल्प के लिए कोई ऑनलाइन स्लॉट नहीं है। दूसरी तारीख चुनें या स्टूडियो से उपलब्धता पूछें।")}</p>
+          <a className="text-link" href={localizedPath("/contact/?service="+service+"#enquiry",language)}>{t("Ask the studio about a date","तारीख के बारे में स्टूडियो से पूछें")} <ArrowRight size={15} aria-hidden="true"/></a>
+        </div>}
         {slotState==="ready"&&slots.length>0&&<fieldset className="booking-slot-list"><legend>{t("Available slots · IST","उपलब्ध स्लॉट · IST")}</legend>{slots.map(s=><label className="booking-slot" key={s.id}>
           <input type="radio" name="booking-slot-choice" disabled={busy} checked={slotId===s.id} onChange={()=>setSlotId(s.id)}/>
           <span><strong>{slotDateLabel(s.slot_date,language)}</strong><small>{slotTimeLabel(s.starts_at,s.ends_at,language)}</small></span>
