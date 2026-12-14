@@ -3,12 +3,12 @@
 .photo-frame>.project-image,.photo-frame>img{display:block}
 .photo-trigger{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:zoom-in;touch-action:manipulation}
 .photo-trigger:focus-visible{outline:2px solid #f3c16c;outline-offset:-3px}
-.photo-close{display:grid;place-items:center;width:44px;height:44px;border:1px solid #f3c16c80;border-radius:50%;background:#211720;color:#fff3d8}
-.photo-dialog{box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:56px 8px 8px;margin:auto;border:1px solid #f3c16c70;border-radius:14px;background:#170f15;color:#fff3d8;overflow:auto}
-.photo-dialog::backdrop{background:#110b11e6}
-.photo-dialog img{display:block;width:auto;height:auto;max-width:calc(100vw - 42px);max-height:calc(100dvh - 90px);object-fit:contain;margin:auto}
+.photo-close{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.photo-dialog{box-sizing:border-box;position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;border:0;border-radius:0;background:#080709;color:#fff3d8;overflow:hidden;overscroll-behavior:contain;cursor:zoom-out}
+.photo-dialog[open]{display:grid;place-items:center}
+.photo-dialog::backdrop{background:#080709}
+.photo-dialog img{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:none;max-height:none;object-fit:contain}
 .photo-dialog p{padding:12px}
-.photo-close{position:absolute;inset:6px 6px auto auto;cursor:pointer}
 html:has(.photo-dialog[open]){overflow:hidden}
 .photo-card-link{color:inherit;text-decoration:none}
 .photo-card-link:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:.18em}

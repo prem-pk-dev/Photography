@@ -1,5 +1,4 @@
 import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from "react";
-import {X} from "lucide-react";
 import "./photo-viewer.css";
 
 type Photo = {src: string; alt: string};
@@ -25,12 +24,13 @@ export function PhotoViewer({children, hindi}: {children: ReactNode; hindi: bool
     <dialog ref={dialog} className="photo-dialog" aria-label={hindi ? "बड़ी तस्वीर" : "Enlarged photo"} onClose={() => {
       setPhoto(undefined);
       opener.current?.focus({preventScroll:true});
-    }} onClick={event => {
-      if (event.target !== event.currentTarget || performance.now() - openedAt.current < 450) return;
-      const r = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) close();
+    }} onClick={() => {
+      // The second click of an opening double-click lands on the modal.
+      if (performance.now() - openedAt.current >= 450) close();
     }}>
-      <button className="photo-close" type="button" aria-label={hindi ? "तस्वीर बंद करें" : "Close photo"} onClick={close}><X size={22} aria-hidden="true"/></button>
+      <button className="photo-close" type="button" onClick={close}>
+        {hindi ? "तस्वीर बंद करें" : "Close photo"}
+      </button>
       {photo && (failed ? <p role="status">{hindi ? "यह तस्वीर लोड नहीं हो पाई।" : "This photo could not be loaded."}</p> :
         <img src={photo.src} alt={photo.alt} onError={() => setFailed(true)}/>)}
     </dialog>
