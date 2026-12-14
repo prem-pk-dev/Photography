@@ -1,3 +1,4 @@
+import "./home-services.css";
 import {PhotoTrigger} from "./PhotoViewer";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {assetPhoto, homeAboutPhoto, homeAboutAlt} from "./assetSlots";
@@ -143,6 +144,12 @@ const services = [
   { id: "photo-editing", icon: WandSparkles, title: { en: "Photo editing", hi: "फोटो एडिटिंग" }, detail: { en: "Retouching, color correction and creative finishing.", hi: "रीटचिंग, कलर करेक्शन और क्रिएटिव फिनिशिंग।" } },
   { id: "video-editing", icon: Clapperboard, title: { en: "Video editing", hi: "वीडियो एडिटिंग" }, detail: { en: "Cinematic cuts, color grading, reels and short-form edits.", hi: "सिनेमैटिक कट्स, कलर ग्रेडिंग, रील्स और शॉर्ट एडिट्स।" } }
 ];
+const serviceArtwork: Record<string, React.ReactNode> = {
+  photography: <><circle cx="152" cy="63" r="45"/><circle cx="152" cy="63" r="34"/><path d="M121 49h38l19 31m-16-44-19 33-17 19m58-28h-37l-16-29m7 64 19-33 17-19M94 36V21h18m78 0h20v15M94 90v15h18m78 0h20V90"/></>,
+  videography: <><rect x="68" y="29" width="157" height="68" rx="6"/><path d="M69 43h155M69 83h155M113 43v40m68-40v40M79 36h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8M79 90h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8"/><path className="service-visual-mark" d="m141 53 15 10-15 10Z"/></>,
+  "photo-editing": <><path opacity=".35" d="M82 29h144M82 52h144M82 75h144M82 98h144M82 29v69m36-69v69m36-69v69m36-69v69m36-69v69"/><path opacity=".45" d="m82 98 144-69"/><path className="service-visual-mark" d="M82 98c26 0 41-8 55-30s38-38 89-39" fill="none"/><circle cx="137" cy="68" r="5"/><circle cx="189" cy="34" r="4"/></>,
+  "video-editing": <><path d="M71 42h155M71 64h155M71 86h155M72 33v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6"/><rect x="76" y="44" width="62" height="13" rx="2" fill="currentColor" opacity=".32"/><rect x="141" y="44" width="73" height="13" rx="2" fill="currentColor" opacity=".55"/><rect x="97" y="66" width="45" height="13" rx="2"/><rect x="145" y="66" width="74" height="13" rx="2"/><path d="m79 96 6-4 6 6 6-6 6 3 6-6 6 9 6-5 6 3 6-4 6 4 6-6 6 8 6-6 6 6 6-6 6 3 6-6 6 9 6-5 6 3 6-4"/><path className="service-visual-mark service-playhead" d="M155 35v69m-4-69h8"/></>
+};
 const filterKeys = ["all", "photography", "videography", "editing"] as const;
 export default function App() {
   const visualAssets=useSiteAssets();
@@ -300,8 +307,12 @@ export default function App() {
           </div>
           <div className="services-grid">
             {services.map(({ id, icon: Icon, title, detail }, index) => (
-              <button type="button" className="service-card" key={id} onClick={() => jumpToCategories(id.includes("editing") ? "editing" : id as PortfolioGroup)}>
-                <span className="service-card-top"><span className="service-icon large"><Icon size={25} strokeWidth={1.5} /></span><span className="service-card-number">0{index + 1}</span></span>
+              <button type="button" className="service-card home-service-card" data-service={id} key={id} onClick={() => jumpToCategories(id.includes("editing") ? "editing" : id as PortfolioGroup)}>
+                <span className="service-card-top" aria-hidden="true">
+                  <svg className="service-visual" viewBox="0 0 264 126" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{serviceArtwork[id]}</svg>
+                  <span className="service-icon large"><Icon size={20} strokeWidth={1.5} /></span>
+                  <span className="service-card-number">0{index + 1}</span>
+                </span>
                 <h3>{title[language]}</h3><p>{detail[language]}</p><span className="service-card-link">{t.learnMore}<ArrowRight size={15} /></span>
               </button>
             ))}

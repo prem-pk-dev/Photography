@@ -1,0 +1,74 @@
+/* Homepage service vignettes: independent of the Services route and admin cards. */
+.public-home #services .services-grid > .home-service-card {
+  --service-glow:#734637;
+  display:grid;
+  grid-template-rows:auto auto 1fr auto;
+  gap:0;
+  min-inline-size:0;
+  padding:clamp(12px,1.2vw,18px);
+  background:var(--studio-surface);
+}
+.public-home #services .home-service-card::after {content:none}
+.public-home #services [data-service="videography"] {--service-glow:#633245}
+.public-home #services [data-service="photo-editing"] {--service-glow:#78502d}
+.public-home #services [data-service="video-editing"] {--service-glow:#49344e}
+.public-home #services .home-service-card .service-card-top {
+  position:relative;
+  isolation:isolate;
+  box-sizing:border-box;
+  overflow:hidden;
+  aspect-ratio:2 / 1;
+  padding:10px;
+  align-items:start;
+  border-radius:calc(var(--layout-radius) - 5px);
+  color:#f2ca88;
+  background:radial-gradient(ellipse at 76% 26%,var(--service-glow),transparent 82%),#24181e;
+}
+.public-home #services .home-service-card .service-visual {
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  opacity:.88;
+}
+.public-home #services .home-service-card .service-visual-mark {stroke:#fff0c4}
+.public-home #services .home-service-card .service-icon {
+  z-index:1;
+  width:40px;
+  height:40px;
+  border:1px solid #f2ca885c;
+  border-radius:50%;
+  background:#25191e;
+  color:#f2ca88;
+}
+.public-home #services .home-service-card .service-card-number {
+  z-index:1;
+  align-self:end;
+  color:#f2ca88;
+  font:500 11px/1.3 var(--serif);
+  letter-spacing:.12em;
+}
+.public-home #services .home-service-card h3 {margin:14px 0 5px;font-size:clamp(21px,2vw,28px)}
+.public-home #services .home-service-card p {line-height:1.5}
+.public-home #services .home-service-card .service-card-link {
+  justify-content:space-between;
+  width:100%;
+  padding:10px 0 0;
+  margin-top:12px;
+  border-top:1px solid var(--studio-rule);
+  font-size:13px;
+  font-weight:600;
+}
+.public-home #services .home-service-card .service-card-link svg {flex:none}
+.public-home #services .home-service-card:is(:hover,:focus-visible) .service-card-link {text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:no-preference) {
+  .public-home #services .home-service-card :is(.service-visual,.service-card-link svg) {transition:transform .25s ease}
+  .public-home #services .home-service-card:is(:active,:focus-visible) .service-visual {transform:scale(1.06)}
+  @media (hover:hover) and (pointer:fine) {
+    .public-home #services .home-service-card:hover .service-visual {transform:scale(1.06)}
+    .public-home #services .home-service-card:hover .service-card-link svg {transform:translateX(3px)}
+    .public-home #services .home-service-card[data-service="video-editing"]:hover .service-playhead {transform:translateX(10px);transition:transform .25s ease}
+  }
+}
