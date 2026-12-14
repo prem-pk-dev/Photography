@@ -14,6 +14,7 @@ import { applySeoMetadata } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath } from "./bookingUi";
 import { Showreel } from "./Showreel";
+import { LiveAperture } from "./LiveAperture";
 
 const copy = {
   en: {
@@ -340,6 +341,7 @@ export default function App() {
           <a className="button button-outline reel-all" href={localizedPath("/showreel/", language)}>
             <Play size={16} aria-hidden="true" />{language === "hi" ? "चारों रील देखें" : "Watch all four reels"}<ArrowRight size={15} aria-hidden="true" />
           </a>
+          <LiveAperture language={language} />
         </section>
 
         <aside className="studio-callout section-wrap" aria-labelledby="studio-callout-title">
