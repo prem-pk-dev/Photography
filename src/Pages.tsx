@@ -15,6 +15,7 @@ import { bookingPath, bookingStatus, slotDateLabel, slotTimeLabel, studioDate } 
 import { Showreel } from "./Showreel";
 import { ServiceMotif } from "./ServiceMotif";
 import { StudioProcess } from "./StudioProcess";
+import { MastheadIllustration } from "./MastheadIllustration";
 
 function getSiteLanguage(): "en" | "hi" {
   return new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en";
@@ -47,6 +48,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
     {params.get("preview") === "1" && <div className="demo-banner">{language === "hi" ? "ड्राफ़्ट प्रीव्यू — अप्रकाशित पेज सामग्री" : "Draft preview — unpublished page content"}</div>}
     <main id="main-content" tabIndex={-1} className="section-wrap inner-page">
       <div className="edition-page-title">
+        {publicPage && <MastheadIllustration path={current} />}
         <p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1>
         {current === "/book" ? <span className="studio-masthead-mark booking-studio-logo" aria-hidden="true">
           <img src={bookingLogo} width={320} height={289} alt="" />
