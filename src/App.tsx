@@ -227,7 +227,7 @@ export default function App() {
               <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "उपलब्ध स्लॉट देखें" : "See available dates"}</a>
               <a className="button button-outline" href="#featured">{t.viewPortfolio}<ArrowDownRight size={17} /></a>
             </div>
-            <a className="hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
+            <a className="button button-outline hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
           </div>
           <figure className="hero-visual" data-photo-frame>
             <img src={siteContent.heroImageUrl || heroImage} alt={siteContent[language === "hi" ? "heroImageAltHi" : "heroImageAltEn"] || (siteContent.heroImageUrl ? "" : language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज")} fetchPriority="high" width={1536} height={1024} />
