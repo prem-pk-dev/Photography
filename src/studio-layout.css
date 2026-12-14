@@ -178,3 +178,6 @@
   .route-book .edition-page-title h1 {grid-column:1/-1;}
   .route-book [data-masthead-art] {grid-area:1/2;width:clamp(94px,31vw,138px);}
 }
+@media(min-width:1000px) {
+  .route-book [data-masthead-art] {align-self:end;translate:-13% 24%;}
+}
