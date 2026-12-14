@@ -25,7 +25,8 @@ export const assetSlots: AssetSlot[] = [
   {id:"brand-favicon",label:"Browser tab icon",fallback:defaultBrandFavicon,group:"Brand",path:"/"},
 ];
 
-export function assetPhoto(assets:AssetMap,id:string, fallback:string, alt:string, language:"en"|"hi") {
+export function assetPhoto(assets:AssetMap | null,id:string, fallback:string, alt:string, language:"en"|"hi") {
+  if (!assets) return {src:undefined,alt:""};
   const replacement=assets[id];
   return {src:replacement?.url || fallback, alt:replacement?.url ? (language === "hi" ? replacement.altHi || replacement.altEn : replacement.altEn || replacement.altHi) : alt};
 }
