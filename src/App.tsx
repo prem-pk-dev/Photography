@@ -5,7 +5,7 @@ import {assetPhoto, homeAboutPhoto, homeAboutAlt} from "./assetSlots";
 import {SiteLogo, useSiteAssets} from "./SiteAssets";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Aperture, ArrowDownRight, ArrowRight, CalendarDays, Camera, Check, Clapperboard, Play,
+  Aperture, Pause, ArrowDownRight, ArrowRight, CalendarDays, Camera, Check, Clapperboard, Play,
   Film, Image as ImageIcon, MessageCircle, Send,
   WandSparkles
 } from "lucide-react";
@@ -14,7 +14,7 @@ import { applySeoMetadata } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath } from "./bookingUi";
 import { Showreel } from "./Showreel";
-import { LiveAperture } from "./LiveAperture";
+import { ServiceIllustration, useServiceIllustrations } from "./ServiceIllustrations";
 
 const copy = {
   en: {
@@ -145,14 +145,9 @@ const services = [
   { id: "photo-editing", icon: WandSparkles, title: { en: "Photo editing", hi: "फोटो एडिटिंग" }, detail: { en: "Retouching, color correction and creative finishing.", hi: "रीटचिंग, कलर करेक्शन और क्रिएटिव फिनिशिंग।" } },
   { id: "video-editing", icon: Clapperboard, title: { en: "Video editing", hi: "वीडियो एडिटिंग" }, detail: { en: "Cinematic cuts, color grading, reels and short-form edits.", hi: "सिनेमैटिक कट्स, कलर ग्रेडिंग, रील्स और शॉर्ट एडिट्स।" } }
 ];
-const serviceArtwork: Record<string, React.ReactNode> = {
-  photography: <><circle cx="152" cy="63" r="45"/><circle cx="152" cy="63" r="34"/><path d="M121 49h38l19 31m-16-44-19 33-17 19m58-28h-37l-16-29m7 64 19-33 17-19M94 36V21h18m78 0h20v15M94 90v15h18m78 0h20V90"/></>,
-  videography: <><rect x="68" y="29" width="157" height="68" rx="6"/><path d="M69 43h155M69 83h155M113 43v40m68-40v40M79 36h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8M79 90h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8m9 0h8"/><path className="service-visual-mark" d="m141 53 15 10-15 10Z"/></>,
-  "photo-editing": <><path opacity=".35" d="M82 29h144M82 52h144M82 75h144M82 98h144M82 29v69m36-69v69m36-69v69m36-69v69m36-69v69"/><path opacity=".45" d="m82 98 144-69"/><path className="service-visual-mark" d="M82 98c26 0 41-8 55-30s38-38 89-39" fill="none"/><circle cx="137" cy="68" r="5"/><circle cx="189" cy="34" r="4"/></>,
-  "video-editing": <><path d="M71 42h155M71 64h155M71 86h155M72 33v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6m16 6v-6"/><rect x="76" y="44" width="62" height="13" rx="2" fill="currentColor" opacity=".32"/><rect x="141" y="44" width="73" height="13" rx="2" fill="currentColor" opacity=".55"/><rect x="97" y="66" width="45" height="13" rx="2"/><rect x="145" y="66" width="74" height="13" rx="2"/><path d="m79 96 6-4 6 6 6-6 6 3 6-6 6 9 6-5 6 3 6-4 6 4 6-6 6 8 6-6 6 6 6-6 6 3 6-6 6 9 6-5 6 3 6-4"/><path className="service-visual-mark service-playhead" d="M155 35v69m-4-69h8"/></>
-};
 const filterKeys = ["all", "photography", "videography", "editing"] as const;
 export default function App() {
+  const motion = useServiceIllustrations();
   const visualAssets=useSiteAssets();
   const [language] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
@@ -305,12 +300,16 @@ export default function App() {
         <section className="services-section section-wrap" id="services">
           <div className="section-heading">
             <div><p className="eyebrow">{t.servicesEyebrow}</p><h2>{t.servicesTitle}</h2><p className="section-subtitle">{t.servicesText}</p></div>
+            {motion.available && <button className="button button-outline" type="button" aria-controls="service-illustrations" onClick={motion.toggle}>
+              {motion.playing ? <Pause size={14} aria-hidden="true"/> : <Play size={14} aria-hidden="true"/>}
+              {motion.playing ? (language === "hi" ? "एनिमेशन रोकें" : "Pause animation") : (language === "hi" ? "एनिमेशन चलाएँ" : "Play animation")}
+            </button>}
           </div>
-          <div className="services-grid">
+          <div className="services-grid" id="service-illustrations" ref={motion.gallery}>
             {services.map(({ id, icon: Icon, title, detail }, index) => (
               <button type="button" className="service-card home-service-card" data-service={id} key={id} onClick={() => jumpToCategories(id.includes("editing") ? "editing" : id as PortfolioGroup)}>
                 <span className="service-card-top" aria-hidden="true">
-                  <svg className="service-visual" viewBox="0 0 264 126" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{serviceArtwork[id]}</svg>
+                  <ServiceIllustration service={id} />
                   <span className="service-icon large"><Icon size={20} strokeWidth={1.5} /></span>
                   <span className="service-card-number">0{index + 1}</span>
                 </span>
@@ -341,7 +340,6 @@ export default function App() {
           <a className="button button-outline reel-all" href={localizedPath("/showreel/", language)}>
             <Play size={16} aria-hidden="true" />{language === "hi" ? "चारों रील देखें" : "Watch all four reels"}<ArrowRight size={15} aria-hidden="true" />
           </a>
-          <LiveAperture language={language} />
         </section>
 
         <aside className="studio-callout section-wrap" aria-labelledby="studio-callout-title">
