@@ -184,3 +184,5 @@
     grid-area:1 / 2; inline-size:clamp(96px,23vw,110px); padding:5px;
   }
 }
+.route-book [data-masthead-art]{translate:0 -19%}
+@media(max-width:700px){.route-book [data-masthead-art]{translate:0 24%}}
