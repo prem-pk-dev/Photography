@@ -1,4 +1,4 @@
-import {useSiteAssets} from "./SiteAssets";
+import {usePendingSiteAssets} from "./SiteAssets";
 import { useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { reels } from "./reels";
@@ -33,7 +33,7 @@ function ReelCard({ reel, language, pauseOthers }: {
 
 export function Showreel({ language, featureOnly = false, content = {} }: { language: Language; featureOnly?: boolean; content?: Record<string, string> }) {
   const grid = useRef<HTMLDivElement>(null);
-  const assets=useSiteAssets();
+  const assets=usePendingSiteAssets();
   const pauseOthers = (current: HTMLVideoElement) => grid.current?.querySelectorAll("video").forEach(video => {
     if (video !== current && !video.paused) video.pause();
   });
@@ -42,7 +42,7 @@ export function Showreel({ language, featureOnly = false, content = {} }: { lang
       const key = "reel" + (index + 1);
       const url = content[key + "Url"] || reel.url;
       const known = reels.find(candidate => candidate.url === url);
-      const next = { ...reel, url, poster: assets["reel-poster-"+(index+1)]?.url || known?.poster, ai: known?.ai ?? false,
+      const next = { ...reel, url, poster: assets ? assets["reel-poster-"+(index+1)]?.url || known?.poster : undefined, ai: known?.ai ?? false,
         title: { en: content[key + "TitleEn"] || known?.title.en || "Studio reel " + (index + 1),
           hi: content[key + "TitleHi"] || known?.title.hi || "स्टूडियो रील " + (index + 1) } };
       return <ReelCard key={reel.id + url + (next.poster || "")} reel={next} language={language} pauseOthers={pauseOthers} />;

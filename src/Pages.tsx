@@ -4,7 +4,7 @@ import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
 import {createSizedPhoto,PhotoSizingError,maxUploadBytes} from "./photoSizing";
 import {assetSlots, assetPhoto, type AssetMap, type AssetReplacement} from "./assetSlots";
-import {SiteLogo, useSiteAssets} from "./SiteAssets";
+import {SiteLogo, usePendingSiteAssets} from "./SiteAssets";
 import {acceptFiles, allUploadTypes, normalizeUploadFile, photoUploadTypes, uploadFacingError, videoUploadTypes} from "./uploadFile";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Clapperboard, Film, Image, LockKeyhole, ShieldCheck, WandSparkles, LogOut, LayoutDashboard, House, Layers3, CalendarDays, Inbox, Settings2, History, ChevronDown, CircleAlert, Check, ExternalLink } from "lucide-react";
@@ -633,21 +633,23 @@ function AdminSecondaryContentEditor({ canPublish }: { canPublish: boolean }) {
 }
 
 function usePublishedPageContent(page: EditablePage) {
-  const [content, setContent] = useState<Record<string, string>>({});
+  const [content, setContent] = useState<Record<string, string> | null>(null);
   const isDraftPreview = new URLSearchParams(window.location.search).get("preview") === "1";
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const timeout=window.setTimeout(()=>{setContent({});controller.abort();},8000);
     const endpoint = isDraftPreview
       ? "/api/admin/content/preview?page=" + encodeURIComponent(page)
       : "/api/content?page=" + encodeURIComponent(page);
-    fetch(endpoint, { cache: "no-store", credentials: "same-origin" })
+    fetch(endpoint, { cache: "no-store", credentials: "same-origin", signal:controller.signal })
       .then(async response => {
         if (isDraftPreview && response.status === 401) { window.location.replace("/login"); return null; }
         return response.ok ? response.json() as Promise<{ content?: Record<string, string> }> : null;
       })
-      .then(data => { if (active && data?.content) setContent(data.content); })
-      .catch(() => undefined);
-    return () => { active = false; };
+      .then(data => { if (!controller.signal.aborted) setContent(data?.content ?? {}); })
+      .catch(()=>{if(!controller.signal.aborted)setContent({});})
+      .finally(()=>window.clearTimeout(timeout));
+    return () => {window.clearTimeout(timeout);controller.abort();};
   }, [page, isDraftPreview]);
   return content;
 }
@@ -659,8 +661,9 @@ function PublishedPageCover({ content, language }: { content: Record<string,stri
 }
 
 function AboutContentPage() {
-  const content = usePublishedPageContent("about");
-  const visualAssets=useSiteAssets();
+  const pageContent = usePublishedPageContent("about");
+  const content = pageContent ?? {};
+  const visualAssets=usePendingSiteAssets();
   const language = getSiteLanguage();
   const values = [
     ["01", ...(language === "hi" ? ["कहानी, दिखावे से पहले", "हम केवल शॉट लिस्ट नहीं, बल्कि हर प्रोजेक्ट की भावना, लोगों और उद्देश्य से शुरुआत करते हैं।"] : ["Story before spectacle", "We start with the feeling, people and purpose behind each brief—not just a shot list."])],
@@ -670,9 +673,9 @@ function AboutContentPage() {
   return <SiteFrame eyebrow="THE CREATIVE BEHIND THE LENS" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "गोल्डन फिल्म्स के बारे में" : "About Golden Films")}>
     <div className="about-editorial">{studioPreviewUrl(content.pageCoverUrl || "", "hero") ?
       <PublishedPageCover content={content} language={language} /> :
-      <figure className="photo-frame about-photo-frame" data-photo-frame><img {...assetPhoto(visualAssets,"about-portrait",categories[7].image,categories[7].imageAlt[language],language)} loading="eager" /><PhotoTrigger language={language}/></figure>}<div>
+      <figure className="photo-frame about-photo-frame" data-photo-frame><img {...assetPhoto(pageContent ? visualAssets : null,"about-portrait",categories[7].image,categories[7].imageAlt[language],language)} loading="eager" /><PhotoTrigger language={language}/></figure>}<div>
     <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "Golden Films एक विज़ुअल स्टोरीटेलिंग स्टूडियो है जो फोटोग्राफी, सिनेमैटिक वीडियोग्राफी, फोटो रीटचिंग और वीडियो एडिटिंग को एक साथ लाता है। इसका उद्देश्य लोगों, समारोहों और ब्रांड्स की कहानियों को साफ़, भावनात्मक और यादगार विज़ुअल्स में बदलना है।" : "Golden Films is a visual storytelling studio bringing photography, cinematic videography, photo retouching and video editing together. Its focus is to shape stories about people, celebrations and brands into clear, thoughtful and memorable visuals.")}</p>
-      {!visualAssets["about-portrait"]?.url && !studioPreviewUrl(content.pageCoverUrl || "", "hero") && <p className="editorial-note">{language === "hi" ? "नमूना चित्र" : "Sample image"}</p>}
+      {pageContent && visualAssets && !visualAssets["about-portrait"]?.url && !studioPreviewUrl(content.pageCoverUrl || "", "hero") && <p className="editorial-note">{language === "hi" ? "नमूना चित्र" : "Sample image"}</p>}
       <a className="text-link" href={localizedPath("/portfolio", language)}>{language === "hi" ? "पोर्टफोलियो देखें" : "Browse portfolio"} <ArrowRight size={15}/></a>
     </div></div>
     <div className="categories-footnote"><Image size={16}/> {language === "hi" ? "पोर्टफोलियो में नमूना/डेमो तस्वीरें हैं, सत्यापित क्लाइंट कार्य नहीं।" : "Portfolio visuals currently contain sample/demo images, not verified client work."}</div>
@@ -684,7 +687,7 @@ function AboutContentPage() {
 }
 
 function ServicesContentPage() {
-  const content = usePublishedPageContent("services");
+  const content = usePublishedPageContent("services") ?? {};
   const language = getSiteLanguage();
   const offers = language === "hi" ? [
     { id: "photography", Icon: Camera, title: "फोटोग्राफी", description: "शादी, प्री-वेडिंग, पोर्ट्रेट, कार्यक्रम, फैशन और उत्पादों की फोटोग्राफी।", details: ["कहानी के अनुसार कवरेज और शॉट प्लानिंग","पोर्ट्रेट, बारीकियाँ और स्वाभाविक पल","संपादित हाई-रिज़ॉल्यूशन तस्वीरों का चयन"], fit:"लोग, समारोह, उत्पाद और ब्रांड" },
@@ -772,7 +775,7 @@ function ServicesContentPage() {
 }
 
 function ShowreelContentPage() {
-  const content = usePublishedPageContent("showreel");
+  const content = usePublishedPageContent("showreel") ?? {};
   const language = getSiteLanguage();
   return <SiteFrame eyebrow="A MOVING PICTURE" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "शो-रील" : "Showreel")}>
     <PublishedPageCover content={content} language={language} />
@@ -787,7 +790,7 @@ function ShowreelContentPage() {
 }
 
 function ContactContentPage() {
-  const content = usePublishedPageContent("contact");
+  const content = usePublishedPageContent("contact") ?? {};
   const language = getSiteLanguage();
   const allowedServices = [{ value: "photography", label: "Photography" }, { value: "videography", label: "Videography" }, { value: "photo-editing", label: "Photo editing" }, { value: "video-editing", label: "Video editing" }];
   const requestedService = new URLSearchParams(window.location.search).get("service") || "";
@@ -1964,8 +1967,8 @@ type PublicProjectMedia = { id: string; project_id: string; media_type: string; 
 
 function PortfolioPageContent() {
   const language = getSiteLanguage();
-  const content = usePublishedPageContent("portfolio");
-  const visualAssets=useSiteAssets();
+  const content = usePublishedPageContent("portfolio") ?? {};
+  const visualAssets=usePendingSiteAssets();
   const [liveProjects, setLiveProjects] = useState<PublicProject[]>([]);
   const [liveMedia, setLiveMedia] = useState<PublicProjectMedia[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -1995,7 +1998,7 @@ function PortfolioPageContent() {
   }, []);
   const visibleProjects = selected ? liveProjects.filter(project => categoryMatches(selected.id, project.category_slug)) : liveProjects;
   const publishedImages = new Set(visibleProjects.map(project => project.cover_image_url));
-  const sampleProjects = projects.filter(project => !(publishedImages.has(project.image) && !visualAssets["sample-"+project.id]?.url) && (selected ? project.category.en === selected.title.en : project.featured));
+  const sampleProjects = projects.filter(project => !(publishedImages.has(project.image) && !visualAssets?.["sample-"+project.id]?.url) && (selected ? project.category.en === selected.title.en : project.featured));
   const categoryTitle = (slug: string) => {
     const category = categories.find(item => categoryMatches(item.id, slug));
     return category ? category.title[language] : slug.replaceAll("-", " ");
@@ -2007,7 +2010,7 @@ function PortfolioPageContent() {
       {["all", "photography", "videography", "editing"].map(key => <button type="button" key={key} className={group === key ? "filter-chip active" : "filter-chip"} aria-pressed={group === key} onClick={() => setGroup(key)}>{key === "all" ? (language === "hi" ? "सभी" : "All categories") : groupLabels[key]}</button>)}
     </div>
     <div className="category-grid edition-gallery">{categories.filter(item => group === "all" || item.group === group).map(item => <article className="category-card" key={item.id}>
-      <div className="category-image gallery-link" data-photo-frame><img {...assetPhoto(visualAssets,"category-"+item.id,item.image,item.imageAlt[language],language)} loading="lazy" />{!visualAssets["category-"+item.id]?.url && <span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span>}<PhotoTrigger language={language}/></div>
+      <div className="category-image gallery-link" data-photo-frame><img {...assetPhoto(visualAssets,"category-"+item.id,item.image,item.imageAlt[language],language)} loading="lazy" />{visualAssets && !visualAssets["category-"+item.id]?.url && <span className="demo-tag">{language === "hi" ? "डेमो" : "DEMO"}</span>}<PhotoTrigger language={language}/></div>
       <div className="category-card-copy"><h3><a className="photo-card-link" href={portfolioCategoryPath(item.id, language)} aria-current={selected?.id === item.id ? "location" : undefined}>{item.title[language]}</a></h3><p>{groupLabels[item.group]}</p></div>
     </article>)}</div>
     <section id="portfolio-projects" className="page-section gallery-results" aria-labelledby="gallery-heading">

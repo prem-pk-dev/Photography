@@ -2,7 +2,7 @@ import "./home-services.css";
 import {PhotoTrigger} from "./PhotoViewer";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {assetPhoto, homeAboutPhoto, homeAboutAlt} from "./assetSlots";
-import {SiteLogo, useSiteAssets} from "./SiteAssets";
+import {SiteLogo, usePendingSiteAssets} from "./SiteAssets";
 import { useEffect, useMemo, useState } from "react";
 import {
   Aperture, Pause, ArrowDownRight, ArrowRight, CalendarDays, Camera, Check, Clapperboard, Play,
@@ -148,7 +148,7 @@ const services = [
 const filterKeys = ["all", "photography", "videography", "editing"] as const;
 export default function App() {
   const motion = useServiceIllustrations();
-  const visualAssets=useSiteAssets();
+  const visualAssets=usePendingSiteAssets();
   const [language] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
   const [reelContent, setReelContent] = useState<Record<string, string>>({});
@@ -160,33 +160,39 @@ export default function App() {
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
-  const [published, setPublished] = useState<HomepageProject[]>([]);
+  const [publishedResult, setPublished] = useState<HomepageProject[] | null>(null);
+  const published = publishedResult ?? [];
   useEffect(() => {
     const controller = new AbortController();
+    const timeout=window.setTimeout(()=>{setPublished([]);controller.abort();},8000);
     fetch("/api/projects?limit=3", { signal: controller.signal })
       .then(async response => response.ok ? await response.json() as { projects?: HomepageProject[] } : null)
       .then(data => {
-        if (!controller.signal.aborted && Array.isArray(data?.projects)) {
-          setPublished(data.projects.filter(item => item.cover_image_url).slice(0, 3));
+        if (!controller.signal.aborted) {
+          setPublished(Array.isArray(data?.projects) ? data.projects.filter(item => item.cover_image_url).slice(0, 3) : []);
         }
       })
-      .catch(() => undefined);
-    return () => controller.abort();
+      .catch(() => {if (!controller.signal.aborted) setPublished([]);})
+      .finally(()=>window.clearTimeout(timeout));
+    return () => {window.clearTimeout(timeout);controller.abort();};
   }, []);
-  const [siteContent, setSiteContent] = useState<Record<string, string>>({});
+  const [homeResult, setSiteContent] = useState<Record<string, string> | null>(null);
+  const siteContent = homeResult ?? {};
   const isDraftPreview = new URLSearchParams(window.location.search).get("preview") === "1";
   useEffect(() => { applySeoMetadata("/", language); }, [language]);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const timeout=window.setTimeout(()=>{setSiteContent({});controller.abort();},8000);
     const endpoint = isDraftPreview ? "/api/admin/content/preview?page=home" : "/api/content?page=home";
-    fetch(endpoint, { cache: "no-store", credentials: "same-origin" })
+    fetch(endpoint, { cache: "no-store", credentials: "same-origin", signal:controller.signal })
       .then(async response => {
         if (isDraftPreview && response.status === 401) { window.location.replace("/login"); return null; }
         return response.ok ? response.json() as Promise<{ content?: Record<string, string> }> : null;
       })
-      .then(data => { if (active && data?.content) setSiteContent(data.content); })
-      .catch(() => undefined);
-    return () => { active = false; };
+      .then(data => { if (!controller.signal.aborted) setSiteContent(data?.content ?? {}); })
+      .catch(()=>{if(!controller.signal.aborted)setSiteContent({});})
+      .finally(()=>window.clearTimeout(timeout));
+    return () => {window.clearTimeout(timeout);controller.abort();};
   }, [isDraftPreview]);
   const contentKeys = language === "en"
     ? { heroTitle: "heroTitleEn", heroText: "heroTextEn", aboutTitle: "aboutTitleEn", aboutText: "aboutTextEn", contactTitle: "contactTitleEn", contactText: "contactTextEn" }
@@ -230,10 +236,10 @@ export default function App() {
             <a className="button button-outline hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
           </div>
           <figure className="hero-visual" data-photo-frame>
-            <img src={siteContent.heroImageUrl || heroImage} alt={siteContent[language === "hi" ? "heroImageAltHi" : "heroImageAltEn"] || (siteContent.heroImageUrl ? "" : language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज")} fetchPriority="high" width={1536} height={1024} />
+            <img src={homeResult ? (siteContent.heroImageUrl || heroImage) : undefined} alt={!homeResult ? "" : siteContent[language === "hi" ? "heroImageAltHi" : "heroImageAltEn"] || (siteContent.heroImageUrl ? "" : language === "en" ? "Wedding celebration — demo portfolio image" : "शादी समारोह — डेमो पोर्टफोलियो इमेज")} fetchPriority="high" width={1536} height={1024} />
             <div className="hero-image-shade" />
             <PhotoTrigger language={language}/>
-            {!siteContent.heroImageUrl && <figcaption className="hero-image-note"><span>{language === "en" ? "SAMPLE IMAGE" : "नमूना तस्वीर"}</span><small>{language === "en" ? "The last light" : "ढलती रोशनी"}</small></figcaption>}
+            {homeResult && !siteContent.heroImageUrl && <figcaption className="hero-image-note"><span>{language === "en" ? "SAMPLE IMAGE" : "नमूना तस्वीर"}</span><small>{language === "en" ? "The last light" : "ढलती रोशनी"}</small></figcaption>}
           </figure>
           <span className="edition-mark" aria-hidden="true">01 / GOLDEN FILMS</span>
         </section>
@@ -245,7 +251,7 @@ export default function App() {
             <a className="text-link" href={localizedPath("/portfolio/#portfolio-projects", language)}>{language === "en" ? "View full gallery" : "पूरी गैलरी देखें"} <ArrowRight size={16} /></a>
           </div>
           <div className="featured-grid">
-            {published.length > 0 ? published.map((project, index) => {
+            {!publishedResult ? Array.from({length:3},(_,i)=><div className="project-card" key={i} aria-hidden="true"><div className="project-image"/></div>) : published.length > 0 ? published.map((project, index) => {
               const title = (language === "hi" ? project.title_hi : project.title_en) || project.title_en || project.slug;
               const category = categories.find(item => categoryMatches(item.id, project.category_slug));
               const projectHref = category ? portfolioCategoryPath(category.id, language) : localizedPath("/portfolio/#portfolio-projects", language);
@@ -286,7 +292,7 @@ export default function App() {
                 <div className="category-image" data-photo-frame>
                   <img {...assetPhoto(visualAssets,"category-"+category.id,category.image,category.imageAlt[language],language)} loading="lazy" />
                   <span className="image-vignette" />
-                  {!visualAssets["category-"+category.id]?.url && <span className="demo-tag">{t.demo}</span>}
+                  {visualAssets && !visualAssets["category-"+category.id]?.url && <span className="demo-tag">{t.demo}</span>}
                   <span className="category-number">{String(categories.findIndex((item) => item.id === category.id) + 1).padStart(2, "0")}</span>
                   <PhotoTrigger language={language}/>
                 </div>
@@ -324,7 +330,7 @@ export default function App() {
             <img {...assetPhoto(visualAssets,"home-about-photo",homeAboutPhoto,homeAboutAlt[language],language)} loading="lazy" />
             <PhotoTrigger language={language}/>
             <span className="about-stamp"><SiteLogo fallback={<Aperture size={22} aria-hidden="true" />} /><span>GOLDEN<br />FILMS</span></span>
-            {!visualAssets["home-about-photo"]?.url && <p className="about-caption">{language === "hi" ? "स्टूडियो की नमूना तस्वीर" : "Studio sample image"}</p>}
+            {visualAssets && !visualAssets["home-about-photo"]?.url && <p className="about-caption">{language === "hi" ? "स्टूडियो की नमूना तस्वीर" : "Studio sample image"}</p>}
           </div>
           <div className="about-copy">
             <p className="eyebrow">{t.aboutEyebrow}</p><h2>{t.aboutTitle}</h2><p>{t.aboutText}</p>
