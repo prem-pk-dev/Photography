@@ -3,7 +3,7 @@ import { MediaLibraryPicker, invalidateMediaLibrary } from "./MediaLibraryPicker
 import {PublicHeader,PublicFooter} from "./PublicChrome";
 import {PhotoSizer,usePhotoSize,type PhotoPreset} from "./PhotoSizer";
 import {createSizedPhoto,PhotoSizingError,maxUploadBytes} from "./photoSizing";
-import {assetSlots, assetPhoto, bookingStudioLogo, type AssetMap, type AssetReplacement} from "./assetSlots";
+import {assetSlots, assetPhoto, type AssetMap, type AssetReplacement} from "./assetSlots";
 import {SiteLogo, useSiteAssets} from "./SiteAssets";
 import {acceptFiles, allUploadTypes, normalizeUploadFile, photoUploadTypes, uploadFacingError, videoUploadTypes} from "./uploadFile";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -34,7 +34,6 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
   } as Record<string, string>)[eyebrow] || eyebrow : eyebrow;
   const current = window.location.pathname.replace(/\/$/, "") || "/";
   const publicPage = !["/admin", "/login", "/register"].includes(current);
-  const bookingLogo = useSiteAssets()["booking-studio-logo"]?.url || bookingStudioLogo;
   const PageMark = ({
     "/portfolio": Image, "/services": Layers3, "/about": Aperture,
     "/showreel": Film, "/contact": Inbox,
@@ -50,9 +49,7 @@ function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: strin
       <div className="edition-page-title">
         {publicPage && <MastheadIllustration path={current} />}
         <p className="eyebrow"><span />{translatedEyebrow}</p><h1>{title}</h1>
-        {current === "/book" ? <span className="studio-masthead-mark booking-studio-logo" aria-hidden="true">
-          <img src={bookingLogo} width={320} height={289} alt="" />
-        </span> : publicPage && <span className="studio-masthead-mark" aria-hidden="true"><PageMark size={24} strokeWidth={1.45}/><small>GOLDEN FILMS</small></span>}
+        {publicPage && current !== "/book" && <span className="studio-masthead-mark" aria-hidden="true"><PageMark size={24} strokeWidth={1.45}/><small>GOLDEN FILMS</small></span>}
       </div>{children}
       {!publicPage && current !== "/admin" && <p style={{ marginTop: 48 }}><a className="button button-outline" href={localizedPath("/", language)}><ArrowLeft size={16} />{language === "hi" ? "होम पर वापस जाएँ" : "Back to Home"}</a></p>}
     </main>

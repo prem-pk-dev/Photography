@@ -170,19 +170,11 @@
   .site-shell :is(.button,.service-card):hover,.site-shell :is(.project-card,.category-card):hover img {transform:none;}
 }
 
-/* Use the full studio lockup only in the booking title, not the shared header. */
-.route-book .studio-masthead-mark.booking-studio-logo {
-  display:grid; place-items:center; inline-size:clamp(110px,12vw,154px); min-width:0;
-  padding:7px; border:1px solid #bd924d9c; border-radius:12px; background:#24191f;
-}
-.booking-studio-logo img { display:block; inline-size:100%; block-size:auto; aspect-ratio:320/289; object-fit:contain; }
+/* Keep the booking illustration in its own column instead of behind the heading. */
+.route-book .edition-page-title .eyebrow {grid-area:1/1;}
+.route-book .edition-page-title h1 {grid-area:2/1;}
+.route-book [data-masthead-art] {grid-area:1/2/3;align-self:center;width:clamp(120px,16vw,215px);height:auto;}
 @media(max-width:700px) {
-  .route-book .edition-page-title { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
-  .route-book .edition-page-title .eyebrow { grid-column:1; }
-  .route-book .edition-page-title h1 { grid-column:1/-1; }
-  .route-book .studio-masthead-mark.booking-studio-logo {
-    grid-area:1 / 2; inline-size:clamp(96px,23vw,110px); padding:5px;
-  }
+  .route-book .edition-page-title h1 {grid-column:1/-1;}
+  .route-book [data-masthead-art] {grid-area:1/2;width:clamp(94px,31vw,138px);}
 }
-.route-book [data-masthead-art]{translate:0 -19%}
-@media(max-width:700px){.route-book [data-masthead-art]{translate:0 24%}}

@@ -75,8 +75,8 @@ export function MastheadIllustration({ path }: {path: string}) {
   }, [route]);
 
   if (!route) return null;
-  return <svg ref={svg} data-masthead-art={route.slice(1)} aria-hidden="true" focusable="false" viewBox="0 0 400 158"
-    style={{position:"absolute",zIndex:-1,inset:"0 0 0 auto",width:"min(44%,510px)",height:"100%",pointerEvents:"none"}}
+  return <svg ref={svg} data-masthead-art={route.slice(1)} aria-hidden="true" focusable="false" viewBox={route === "/book" ? "48 0 286 158" : "0 0 400 158"}
+    style={route === "/book" ? {pointerEvents:"none"} : {position:"absolute",zIndex:-1,inset:"0 0 0 auto",width:"min(44%,510px)",height:"100%",pointerEvents:"none"}}
     fill="none" stroke="#956434" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <defs><radialGradient id="gf-masthead-light"><stop stopColor="#f1cd8a" stopOpacity=".76"/><stop offset="1" stopColor="#e9c17e" stopOpacity="0"/></radialGradient></defs>
     <ellipse cx="194" cy="80" rx="150" ry="76" fill="url(#gf-masthead-light)" stroke="none" opacity=".55">
