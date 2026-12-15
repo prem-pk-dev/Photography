@@ -133,7 +133,7 @@
   background:linear-gradient(160deg,var(--studio-dark-surface),var(--studio-dark-field) 63%);
 }
 .admin-shell .admin-studio .admin-studio-nav a[aria-current] {
-  border-color:#bd94647a;background:linear-gradient(100deg,#644434,var(--studio-dark-gold-soft));
+  border-color:var(--gold-bright);background:linear-gradient(140deg,#674731,var(--studio-dark-gold-soft));
 }
 .admin-shell .admin-studio .admin-studio-nav a[aria-current] strong {color:var(--gold-bright);}
 .admin-shell .admin-studio-panels > section[aria-labelledby]:not([hidden]) {min-inline-size:0;}

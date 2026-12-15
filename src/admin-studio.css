@@ -28,13 +28,13 @@
 .admin-session-band .button {min-height:44px; padding:6px 10px; border-radius:8px; font-size:12px;}
 .admin-role,.admin-status-chip {display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; color:var(--admin-accent); background:var(--studio-dark-gold-soft); font-size:11px; font-weight:650; line-height:1.45; white-space:nowrap;}
 .admin-studio-layout {display:grid; grid-template-columns:minmax(170px,220px) minmax(0,1fr); gap:var(--admin-space); align-items:start; scroll-margin-top:calc(var(--admin-bar) + 8px);}
-.admin-studio .admin-studio-nav {display:grid; gap:4px; position:sticky; top:calc(var(--admin-bar) + 14px); margin:0; padding:6px; background:var(--studio-dark-field); border:1px solid var(--admin-line); border-radius:11px;}
-.admin-studio .admin-studio-nav a {display:grid; grid-template-columns:17px minmax(0,1fr); align-items:center; gap:9px; min-height:51px; padding:8px 9px; background:transparent; border:1px solid transparent; border-radius:7px; color:var(--admin-muted); line-height:1.2;}
+.admin-studio .admin-studio-nav {display:grid; gap:8px; position:sticky; top:calc(var(--admin-bar) + 14px); margin:0; padding:10px; border:1px solid var(--studio-frame-edge); border-radius:18px;}
+.admin-studio .admin-studio-nav a {display:grid; grid-template-columns:17px minmax(0,1fr); align-items:center; gap:9px; min-height:51px; padding:8px 9px; background:var(--admin-surface); border:1px solid var(--admin-line); border-radius:12px; color:var(--admin-text); line-height:1.2; box-shadow:0 3px 0 var(--admin-field); text-decoration:none;}
 .admin-studio-nav a strong,.admin-studio-nav a small {display:block;}
 .admin-studio-nav a strong {font-size:13px; font-weight:650;}
 .admin-studio-nav a small {margin-top:3px; font-size:11px; color:var(--admin-muted);}
-.admin-studio .admin-studio-nav a[aria-current] {background:var(--studio-dark-gold-soft); color:var(--admin-accent); border-color:var(--studio-dark-line);}
-.admin-studio .admin-studio-nav a:not([aria-current]):hover {background:var(--studio-dark-surface); color:var(--admin-text);}
+.admin-studio .admin-studio-nav a[aria-current] {color:var(--admin-accent);}
+.admin-studio .admin-studio-nav a:hover {border-color:var(--admin-accent); text-decoration:none;}
 .admin-studio :focus-visible {outline:2px solid var(--admin-accent); outline-offset:3px;}
 .admin-studio-panels {min-width:0;}
 .admin-studio-panels > section[hidden] {display:none!important;}
@@ -115,14 +115,14 @@
 
 @media(max-width:900px) {
   .admin-studio-layout {grid-template-columns:minmax(0,1fr);}
-  .admin-studio .admin-studio-nav {position:static; grid-template-columns:repeat(3,minmax(0,1fr));}
+  .admin-studio .admin-studio-nav {position:static; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(8px,2vw,14px); padding:clamp(10px,2.5vw,18px);}
+  .admin-studio .admin-studio-nav a {min-height:clamp(76px,23vw,126px); padding:8px 4px; grid-template-columns:minmax(0,1fr); place-content:center; justify-items:center; gap:9px; text-align:center;}
+  .admin-studio-nav svg {width:24px;height:24px;}
+  .admin-studio-nav a small {display:none;}
 }
 @media(max-width:620px) {
   .admin-studio :is(.services-grid,.admin-form-grid) {grid-template-columns:minmax(0,1fr);}
-  .admin-studio .admin-studio-nav {gap:3px; padding:4px;}
-  .admin-studio .admin-studio-nav a {min-height:50px; padding:5px 3px; grid-template-columns:minmax(0,1fr); justify-items:center; gap:3px; text-align:center;}
-  .admin-studio-nav a strong {font-size:11px;}
-  .admin-studio-nav a small {display:none;}
+  .admin-studio-nav a strong {font-size:clamp(11px,3.3vw,14px);}
   .admin-studio-panels .media-draft-actions {width:100%;}
   .audit-record {grid-template-columns:26px minmax(0,1fr); column-gap:9px; row-gap:2px;}
   .audit-record > .admin-time {grid-column:2;}
