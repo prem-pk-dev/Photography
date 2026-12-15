@@ -1,3 +1,4 @@
+import {useSiteLanguage} from "./SiteLanguage";
 import "./home-services.css";
 import {PhotoTrigger} from "./PhotoViewer";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
@@ -149,7 +150,7 @@ const filterKeys = ["all", "photography", "videography", "editing"] as const;
 export default function App() {
   const motion = useServiceIllustrations();
   const visualAssets=usePendingSiteAssets();
-  const [language] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
+  const language = useSiteLanguage();
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
   const [reelContent, setReelContent] = useState<Record<string, string>>({});
   useEffect(() => {

@@ -1,3 +1,4 @@
+import {useSiteLanguage} from "./SiteLanguage";
 import {PhotoTrigger} from "./PhotoViewer";
 import { MediaLibraryPicker, invalidateMediaLibrary } from "./MediaLibraryPicker";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
@@ -17,12 +18,8 @@ import { ServiceMotif } from "./ServiceMotif";
 import { StudioProcess } from "./StudioProcess";
 import { MastheadIllustration } from "./MastheadIllustration";
 
-function getSiteLanguage(): "en" | "hi" {
-  return new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en";
-}
-
 function SiteFrame({ title, eyebrow, children }: { title: string; eyebrow: string; children: React.ReactNode }) {
-  const language = getSiteLanguage();
+  const language = useSiteLanguage();
   const params = new URLSearchParams(window.location.search);
   const translatedEyebrow = language === "hi" ? ({
     "THE CREATIVE BEHIND THE LENS": "कैमरे के पीछे की रचनात्मकता",
@@ -664,7 +661,7 @@ function AboutContentPage() {
   const pageContent = usePublishedPageContent("about");
   const content = pageContent ?? {};
   const visualAssets=usePendingSiteAssets();
-  const language = getSiteLanguage();
+  const language = useSiteLanguage();
   const values = [
     ["01", ...(language === "hi" ? ["कहानी, दिखावे से पहले", "हम केवल शॉट लिस्ट नहीं, बल्कि हर प्रोजेक्ट की भावना, लोगों और उद्देश्य से शुरुआत करते हैं।"] : ["Story before spectacle", "We start with the feeling, people and purpose behind each brief—not just a shot list."])],
     ["02", ...(language === "hi" ? ["सोची-समझी प्रक्रिया", "योजना, शूटिंग, चयन और अंतिम एडिटिंग को एक जुड़ी हुई रचनात्मक प्रक्रिया माना जाता है।"] : ["A considered process", "Planning, capture, selection and finishing are treated as one connected creative process."])],
@@ -688,7 +685,7 @@ function AboutContentPage() {
 
 function ServicesContentPage() {
   const content = usePublishedPageContent("services") ?? {};
-  const language = getSiteLanguage();
+  const language = useSiteLanguage();
   const offers = language === "hi" ? [
     { id: "photography", Icon: Camera, title: "फोटोग्राफी", description: "शादी, प्री-वेडिंग, पोर्ट्रेट, कार्यक्रम, फैशन और उत्पादों की फोटोग्राफी।", details: ["कहानी के अनुसार कवरेज और शॉट प्लानिंग","पोर्ट्रेट, बारीकियाँ और स्वाभाविक पल","संपादित हाई-रिज़ॉल्यूशन तस्वीरों का चयन"], fit:"लोग, समारोह, उत्पाद और ब्रांड" },
     { id: "videography", Icon: Film, title: "वीडियोग्राफी", description: "सिनेमैटिक वेडिंग फिल्में, कार्यक्रम और ब्रांड की कहानियाँ।", details: ["कवरेज प्लान और महत्वपूर्ण पल","कहानी पर केंद्रित वीडियो रिकॉर्डिंग","एडिटिंग के लिए व्यवस्थित मीडिया"], fit:"कार्यक्रम, समारोह और प्रचार सामग्री" },
@@ -769,14 +766,14 @@ function ServicesContentPage() {
     <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "आपको क्या मिलेगा" : "DELIVERABLES"}</p><h2>{language === "hi" ? "काम शुरू करने से पहले डिलीवरी स्पष्ट रखें।" : "Know what you are commissioning."}</h2><div className="studio-deliverables">{deliverables.map(([t,d], index)=>{ const Icon = [Image, Film, Clapperboard, WandSparkles][index]; return <article key={t}><span><Icon size={20} aria-hidden="true" /></span><div><h3>{t}</h3><p>{d}</p></div></article>; })}</div><p className="section-subtitle">{language === "hi" ? "काम शुरू होने से पहले प्रोजेक्ट कोट में मात्रा, समय-सीमा, उपयोग के अधिकार और संशोधन के दौर स्पष्ट किए जाएँगे।" : "Exact quantities, turnaround, usage rights and revision rounds are confirmed in the project quote before work begins."}</p></section>
     <div className="studio-guide page-section"><section><p className="eyebrow"><span/> {language === "hi" ? "अपने काम की जानकारी तैयार करें" : "PREPARING YOUR BRIEF"}</p><h2>{language === "hi" ? "बेहतर योजना के लिए ये विवरण साझा करें।" : "Details that help us plan well."}</h2><p className="section-subtitle">{language === "hi" ? "तारीख और स्थान, कार्यक्रम का समय, संदर्भ तस्वीरें, दर्शक, डिलीवरी की समय-सीमा, पसंदीदा फ़ॉर्मेट और अनुमानित बजट बताएँ। केवल एडिटिंग के लिए उपलब्ध सोर्स फाइलों और अंतिम प्लेटफ़ॉर्म की जानकारी दें।" : "Share the date and location, event schedule, reference images, intended audience, delivery deadline, preferred formats and approximate budget. For editing-only work, explain what source files are available and the intended final platform."}</p></section>
     <section><p className="eyebrow"><span/> {language === "hi" ? "गुणवत्ता की जाँच" : "QUALITY CHECKS"}</p><h2>{language === "hi" ? "फिनिशिंग भी रचनात्मक काम का हिस्सा है।" : "Finishing is part of the craft."}</h2><p className="section-subtitle">{language === "hi" ? "डिलीवरी से पहले फोकस, एक्सपोज़र, रंगों की एकरूपता, ऑडियो की स्पष्टता, ग्राफ़िक्स की वर्तनी, एक्सपोर्ट सेटिंग्स और चुने गए प्लेटफ़ॉर्म के अनुसार गुणवत्ता जाँची जानी चाहिए।" : "Before delivery, work should be checked for focus, exposure, colour consistency, audio clarity, spelling in graphics, export settings and suitability for the intended platform."}</p></section></div>
-    <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "आम सवाल" : "COMMON QUESTIONS"}</p><div className="edition-faq">{faqs.map(([q,a])=><details key={q}><summary>{q}<ChevronDown size={18} aria-hidden="true" /></summary><p>{a}</p></details>)}</div></section>
+    <section className="page-section"><p className="eyebrow"><span/> {language === "hi" ? "आम सवाल" : "COMMON QUESTIONS"}</p><div className="edition-faq">{faqs.map(([q,a],i)=><details key={i}><summary>{q}<ChevronDown size={18} aria-hidden="true" /></summary><p>{a}</p></details>)}</div></section>
     <section className="page-section studio-callout service-invitation"><div><p className="eyebrow"><span/> {language === "hi" ? "जब आप तैयार हों" : "READY WHEN YOU ARE"}</p><h2>{language === "hi" ? "आइए आपके प्रोजेक्ट की योजना बनाएँ।" : "Let's plan your project."}</h2><p className="section-subtitle">{language === "hi" ? "अपनी ज़रूरत की बुनियादी जानकारी भेजें, ताकि सही सेवा, समय-सारणी और डिलीवरी तय की जा सके।" : "Send the basics and we can clarify the right service, schedule and deliverables."}</p></div><a className="button button-gold" href={contactHref}>{language === "hi" ? "पूछताछ शुरू करें" : "Start an enquiry"} <ArrowRight size={15}/></a></section>
   </SiteFrame>;
 }
 
 function ShowreelContentPage() {
   const content = usePublishedPageContent("showreel") ?? {};
-  const language = getSiteLanguage();
+  const language = useSiteLanguage();
   return <SiteFrame eyebrow="A MOVING PICTURE" title={(language === "hi" ? content.titleHi : content.titleEn) || (language === "hi" ? "शो-रील" : "Showreel")}>
     <PublishedPageCover content={content} language={language} />
     <p className="section-subtitle">{(language === "hi" ? content.textHi : content.textEn) || (language === "hi" ? "चार छोटी फिल्मों में गोल्डन फिल्म्स की दृश्य शैली देखें। AI से बने नमूनों पर लेबल दिया है।" : "Four short films to explore the Golden Films visual style. AI-generated samples are clearly labelled.")}</p>
@@ -791,7 +788,7 @@ function ShowreelContentPage() {
 
 function ContactContentPage() {
   const content = usePublishedPageContent("contact") ?? {};
-  const language = getSiteLanguage();
+  const language = useSiteLanguage();
   const allowedServices = [{ value: "photography", label: "Photography" }, { value: "videography", label: "Videography" }, { value: "photo-editing", label: "Photo editing" }, { value: "video-editing", label: "Video editing" }];
   const requestedService = new URLSearchParams(window.location.search).get("service") || "";
   const normalizedRequestedService = requestedService.trim().toLowerCase();
@@ -1705,7 +1702,7 @@ const bookingServices = [
 ] as const;
 
 function CustomerBookingPage() {
-  const language = getSiteLanguage(), hi = language === "hi";
+  const language = useSiteLanguage(), hi = language === "hi";
   const t = (en: string, hindi: string) => hi ? hindi : en;
   const unavailableCopy = getBookingUnavailableCopy(language);
   const [mode,setMode] = useState<"login"|"register">("register");
@@ -1966,7 +1963,7 @@ type PublicProject = {
 type PublicProjectMedia = { id: string; project_id: string; media_type: string; preview_url: string; alt_en: string; alt_hi: string; sort_order: number };
 
 function PortfolioPageContent() {
-  const language = getSiteLanguage();
+  const language = useSiteLanguage();
   const content = usePublishedPageContent("portfolio") ?? {};
   const visualAssets=usePendingSiteAssets();
   const [liveProjects, setLiveProjects] = useState<PublicProject[]>([]);
@@ -2049,7 +2046,7 @@ function PortfolioPageContent() {
 
 export default function Pages() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
-  const language = getSiteLanguage();
+  const language = useSiteLanguage();
   useEffect(() => { applySeoMetadata(path, language); }, [path, language]);
   if (path === "/book") return <CustomerBookingPage />;
   if (path === "/portfolio") return <PortfolioPageContent />;
@@ -2066,5 +2063,5 @@ export default function Pages() {
     </div>
   </SiteFrame>;
   if (path === "/admin") return <AdminDashboardPage />;
-  return <SiteFrame eyebrow="PAGE NOT FOUND" title="404 — Page not found"><p className="section-subtitle">The page you requested does not exist.</p><a href={localizedPath("/", getSiteLanguage())} className="button button-gold">Go Home</a></SiteFrame>;
+  return <SiteFrame eyebrow="PAGE NOT FOUND" title="404 — Page not found"><p className="section-subtitle">The page you requested does not exist.</p><a href={localizedPath("/", language)} className="button button-gold">Go Home</a></SiteFrame>;
 }

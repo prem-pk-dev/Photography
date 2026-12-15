@@ -1,3 +1,4 @@
+import {useLanguage} from "./SiteLanguage";
 import {useState} from "react";
 import {Aperture,ArrowRight,ArrowUp,Menu,X} from "lucide-react";
 import {SiteLogo} from "./SiteAssets";
@@ -19,9 +20,7 @@ function Brand({language}:{language:Language}) {
 export function PublicHeader({language,current}:{language:Language;current:string}) {
   const hi=language==="hi";
   const [open,setOpen]=useState(false);
-  const params=new URLSearchParams(window.location.search);
-  params.set("lang",hi?"en":"hi");
-  const languageUrl=window.location.pathname+"?"+params.toString()+window.location.hash;
+  const {setLanguage}=useLanguage();
   const booking=current==="/book";
   return <header className="site-header studio-header" onKeyDown={e=>{
     if(e.key==="Escape" && open){setOpen(false);e.currentTarget.querySelector<HTMLElement>(".mobile-menu-toggle")?.focus();}
@@ -36,7 +35,7 @@ export function PublicHeader({language,current}:{language:Language;current:strin
         aria-current={current===(href.replace(/\/$/,"")||"/")?"page":undefined} onClick={()=>setOpen(false)}>{hi?hindi:en}</a>)}
     </nav>
     <div className="header-actions">
-      <a className="button button-outline studio-language" href={languageUrl} lang={hi?"en":"hi"} aria-label={hi?"View in English":"हिंदी में देखें"}>{hi?"EN":"हिंदी"}</a>
+      <button type="button" className="button button-outline studio-language" onClick={()=>setLanguage(hi?"en":"hi")} lang={hi?"en":"hi"} aria-label={hi?"View in English":"हिंदी में देखें"}>{hi?"EN":"हिंदी"}</button>
       <a className="button button-gold header-cta" href={localizedPath(booking?availabilityPath:bookingPath,language)}>
         {hi?(booking?"पूछताछ करें":"स्लॉट देखें"):(booking?"Enquire":"Check dates")} <ArrowRight size={15} aria-hidden="true" />
       </a>
