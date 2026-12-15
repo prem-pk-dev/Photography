@@ -1,4 +1,4 @@
-/* Base Golden Films brand tokens shared by the site and the design lab. */
+/* Base Golden Films brand tokens shared by the public site and console. */
 @layer studio.foundation {
 :root {
   --gold:#b28743;
@@ -6,15 +6,15 @@
   --studio-gold-hover:#ffda99;
   --studio-gold-border:#976626;
   --studio-gold-soft:#f1e0ba;
-  --studio-paper:#f5efe5;
-  --studio-surface:#fffaf3;
+  --studio-paper:#f6f3ee;
+  --studio-surface:#fffcf8;
   --studio-ink:#2a1b22;
   --studio-muted:#65535a;
   --studio-rule:#6a472f38;
   --studio-wine:#64283b;
   --studio-wine-dark:#482033;
   --studio-bronze:#a36e44;
-  --studio-deep:#261920;
+  --studio-deep:#241b21;
   --studio-dark-surface:#34232b;
   --studio-dark-field:#21161c;
   --studio-dark-line:#6f514a;

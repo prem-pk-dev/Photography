@@ -326,3 +326,67 @@
   36%,61% {opacity:.65;}
   100% {transform:translateX(35%) rotate(12deg) scale(1.15);opacity:0;border-radius:10% 45% 12% 37% / 34% 12% 42% 16%;}
 }
+
+/* Studio materials: clear solid content, restrained glass for navigation. */
+.site-shell {
+  --ui-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --sans:var(--ui-sans);
+  --layout-radius:clamp(18px,2vw,30px);
+  --studio-frame-radius:clamp(14px,1.6vw,24px);
+  --studio-control-radius:999px;
+  font-family:var(--ui-sans);
+}
+.site-shell :is(button,input,select,textarea) {font-family:inherit;}
+.site-shell main :is(h1,h2,h3,h4) {font-family:var(--ui-sans);font-weight:650;letter-spacing:-.035em;}
+.site-shell:lang(hi) main :is(h1,h2,h3,h4) {letter-spacing:normal;}
+.public-home .hero h1 {font-weight:720;letter-spacing:-.054em;max-width:15ch;}
+.public-shell .studio-header,.admin-shell .admin-topbar {
+  background:#251b21;
+  box-shadow:inset 0 -1px #ffc77519;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  @media (prefers-reduced-transparency:no-preference) {
+    .public-shell .studio-header,.admin-shell .admin-topbar {
+      background:#251b21ee;
+      -webkit-backdrop-filter:blur(16px) saturate(135%);
+      backdrop-filter:blur(16px) saturate(135%);
+    }
+  }
+}
+.site-shell :is(.studio-header,.admin-topbar,.admin-session-band) .button,
+.public-shell .studio-header .mobile-menu-toggle {border-radius:999px;}
+.public-shell .studio-header .main-nav a[aria-current] {text-shadow:0 0 14px #efc58567;}
+.public-shell :is(.hero.section-wrap,.published-page-cover,.booking-card,.reel-card,.service-offer,.enquiry-panel,.contact-channels > a) {
+  border-radius:var(--layout-radius);
+}
+.public-shell .inner-page > .edition-page-title {
+  background:radial-gradient(ellipse at 96% 100%,#ead3a35c,transparent 62%),var(--studio-surface);
+}
+.public-shell .edition-page-title::before {opacity:.43;}
+.public-shell :is(.booking-card,.service-offer,.enquiry-panel) {box-shadow:var(--studio-light-shadow);}
+.public-shell .studio-footer {background:#251b21;}
+.admin-shell :is(.admin-session-band,.studio-auth-card,.admin-studio-nav) {border-radius:var(--layout-radius);}
+.admin-shell .admin-studio .admin-studio-nav a {border-radius:14px;}
+.admin-shell .admin-studio .admin-studio-nav a[aria-current] {
+  box-shadow:inset 3px 0 var(--gold-bright),inset 0 1px #f0c58457;
+}
+.site-shell main :is(input,textarea,select):not([type=checkbox],[type=radio],[type=file]) {
+  border-radius:12px;box-shadow:inset 0 1px 2px #240e1212;
+}
+@media(max-width:600px) {
+  .site-shell main :is(input,textarea,select):not([type=checkbox],[type=radio],[type=file]) {font-size:16px;}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .site-shell .button-gold:active:not(:disabled) {transform:scale(.98);}
+}
+.site-shell main {--serif:var(--ui-sans);}
+.public-shell .edition-page-title h1 {font-weight:700;}
+.public-shell .section-heading h2 {font-weight:680;}
+.public-shell :is(.booking-card,.enquiry-panel,.service-offer) {background-color:var(--studio-surface);}
+.public-shell .studio-footer h2 {font-family:var(--ui-sans);}
+@media(min-width:1100px) {
+  .public-shell .studio-header .main-nav a[aria-current]::before {
+    content:"";position:absolute;inset:7px -7px;border-radius:999px;
+    background:#f3d09f17;pointer-events:none;
+  }
+}
