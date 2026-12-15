@@ -10,7 +10,7 @@ import {
   Film, Image as ImageIcon, MessageCircle, Send,
   WandSparkles
 } from "lucide-react";
-import { categories, heroImage, projects, type Language, type PortfolioGroup } from "./data";
+import { categories, heroImage, projects, type PortfolioGroup } from "./data";
 import { applySeoMetadata } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath } from "./bookingUi";
