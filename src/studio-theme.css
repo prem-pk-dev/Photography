@@ -30,6 +30,23 @@
 }
 .site-shell :is(.button,.filter-chip,.service-offer-link):disabled {opacity:.55;cursor:not-allowed;transform:none;}
 .site-shell :is(.button,.filter-chip,.service-offer-link,summary):focus-visible {outline:2px solid var(--studio-focus);outline-offset:3px;}
+.portfolio-filter {
+  --studio-outline-bg:linear-gradient(var(--studio-surface),#e9dac5);
+  --studio-outline-hover:linear-gradient(var(--studio-surface),var(--studio-gold-soft));
+}
+.portfolio-filter .filter-chip {
+  min-height:44px;padding-inline:14px;font-size:13px;font-weight:650;border-radius:12px;
+  box-shadow:inset 0 1px #fff9,0 3px var(--studio-bronze),0 6px 9px #41261b26;
+}
+.site-shell .portfolio-filter .filter-chip[aria-pressed="true"] {
+  background:linear-gradient(var(--studio-gold-soft),var(--gold-bright));
+}
+.site-shell .portfolio-filter .filter-chip:active {
+  transform:translateY(2px);box-shadow:inset 0 1px #fff9,0 1px var(--studio-bronze);
+}
+@media(max-width:480px) {
+  .portfolio-filter {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+}
 .admin-shell {--bg:var(--studio-deep);--panel:var(--studio-dark-surface);--panel-2:var(--studio-dark-field);--line:var(--studio-dark-line);--line-soft:var(--studio-dark-line);--text:var(--studio-dark-text);--muted:var(--studio-dark-muted);}
 .admin-shell .brand em,.studio-header .brand em,.studio-footer .brand em {color:var(--gold-bright);}
 .route-book .booking-slot:has(input:checked) {background:var(--studio-gold-soft);border-color:var(--studio-gold-border);}
