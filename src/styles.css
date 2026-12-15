@@ -392,12 +392,10 @@ img { display: block; max-width: 100%; }
 .booking-slot input,.asset-consent input { accent-color:var(--gold-bright); }
 .booking-slot small { display:block; color:var(--muted); padding-top:4px; }
 .booking-empty { border:1px dashed var(--line); border-radius:8px; padding:14px; }
-.booking-account-heading,.admin-workspace-nav { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.booking-account-heading { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .booking-status { display:inline-flex; border-radius:999px; padding:5px 10px; border:1px solid var(--line); color:var(--gold-bright); }
 .booking-status.status-confirmed,.booking-status.status-completed { color:#b4e4bd; border-color:#52785a; }
 .booking-status.status-rejected,.booking-status.status-cancelled { color:#f5c0b7; border-color:#845752; }
-.admin-workspace-nav { background:#191817; border:1px solid var(--line); border-radius:14px; padding:8px; margin:22px 0; }
-.admin-workspace-nav a { display:inline-flex; align-items:center; min-height:44px; padding:0 12px; border-radius:8px; background:#23201c; color:var(--gold-bright); }
 #admin-bookings,#admin-enquiries,#asset-upload,#admin-system { scroll-margin-top:108px; }
 .asset-upload-card { margin-top:28px; }
 .asset-consent { display:flex; gap:10px; align-items:flex-start; margin:18px 0; }
