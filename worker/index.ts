@@ -67,6 +67,20 @@ const json = (data: unknown, status = 200): Response =>
     },
   });
 
+const CATEGORY_IMAGE_LIMIT = 10;
+
+// Evaluate the count inside each write to serialize competing additions and moves in D1.
+// Draft/hidden images still occupy room; category thumbnails aren't project-media rows.
+const categoryImageCountSql =
+  "SELECT COUNT(*) FROM project_media ci JOIN projects cp ON cp.id = ci.project_id " +
+  "WHERE ci.media_type = 'image' AND cp.category_slug = ";
+const countProjectCategoryImagesSql =
+  categoryImageCountSql + "(SELECT category_slug FROM projects WHERE id = ?)";
+const insertProjectMediaSql =
+  "INSERT INTO project_media (id, project_id, media_type, preview_url, original_key, alt_en, alt_hi, sort_order, is_public) " +
+  "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ? <> 'image' OR (" + countProjectCategoryImagesSql + ") < ?";
+const categoryImageLimitResponse = () => json({ error: "category_image_limit", limit: CATEGORY_IMAGE_LIMIT }, 409);
+
 const cleanText = (value: unknown, max: number): string =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 
@@ -1453,7 +1467,15 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       const media = await env.DB.prepare(
         "SELECT id, project_id, media_type, preview_url, alt_en, alt_hi, sort_order, is_public, created_at FROM project_media ORDER BY project_id, sort_order"
       ).all();
-      return json({ projects: result.results ?? [], categories: categories.results ?? [], media: media.results ?? [] });
+      const counts = await env.DB.prepare(
+        "SELECT p.category_slug AS slug, COUNT(*) AS image_count FROM project_media m JOIN projects p ON p.id = m.project_id " +
+        "WHERE m.media_type = 'image' GROUP BY p.category_slug"
+      ).all<{ slug: string; image_count: number }>();
+      return json({
+        projects: result.results ?? [], categories: categories.results ?? [], media: media.results ?? [],
+        categoryImageLimit: CATEGORY_IMAGE_LIMIT,
+        categoryImageCounts: Object.fromEntries((counts.results ?? []).map(row => [row.slug, row.image_count])),
+      });
     } catch {
       return json({ error: "projects_unavailable" }, 503);
     }
@@ -1516,12 +1538,18 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       const updateAssignments = updateColumns.map((column) =>
         column === "updated_at" ? "updated_at = datetime('now')" : column === "cover_image_url" ? "cover_image_url = COALESCE(NULLIF(excluded.cover_image_url, ''), projects.cover_image_url)" : `${column} = excluded.${column}`
       );
+      const categoryMoveGuard = projectColumns.has("category_slug")
+        ? " WHERE projects.category_slug = excluded.category_slug OR NOT EXISTS (" +
+          "SELECT 1 FROM project_media WHERE project_id = projects.id AND media_type = 'image') OR (" +
+          categoryImageCountSql + "excluded.category_slug) + (" +
+          "SELECT COUNT(*) FROM project_media WHERE project_id = projects.id AND media_type = 'image') <= ?"
+        : "";
       const insertSql =
         `INSERT INTO projects (${insertColumns.join(", ")}) VALUES (${insertExpressions.join(", ")}) ` +
-        `ON CONFLICT(slug) DO UPDATE SET ${updateAssignments.join(", ")} RETURNING id`;
-      const project = await env.DB.prepare(insertSql).bind(...insertValues)
+        `ON CONFLICT(slug) DO UPDATE SET ${updateAssignments.join(", ")}${categoryMoveGuard} RETURNING id`;
+      const project = await env.DB.prepare(insertSql).bind(...insertValues, ...(categoryMoveGuard ? [CATEGORY_IMAGE_LIMIT] : []))
         .first<{ id: string }>();
-      if (!project?.id) return json({ error: "project_save_unavailable" }, 503);
+      if (!project?.id) return categoryMoveGuard ? categoryImageLimitResponse() : json({ error: "project_save_unavailable" }, 503);
       // Production's legacy D1 schema has only (project_id, locale, title, description),
       // while fresh installs retain the legacy NOT NULL language column as well.
       // Detect the deployed shape instead of assuming one schema across environments.
@@ -1612,6 +1640,12 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         const project = await env.DB.prepare("SELECT id, status FROM projects WHERE id = ?")
           .bind(projectId).first<{ id: string; status: string }>();
         if (!project) return json({ error: "project_not_found" }, 404);
+        if (mediaType === "image") {
+          // Fast rejection so a full category never needs a GitHub PUT.
+          const count = await env.DB.prepare(countProjectCategoryImagesSql.replace("COUNT(*)", "COUNT(*) AS image_count"))
+            .bind(projectId).first<{ image_count: number }>();
+          if ((count?.image_count ?? 0) >= CATEGORY_IMAGE_LIMIT) return categoryImageLimitResponse();
+        }
       }
 
       const id = crypto.randomUUID();
@@ -1684,19 +1718,22 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         return json({ ok: true, previewUrl, auditRecorded: true }, 201);
       }
       const statements = [
-        env.DB.prepare(
-          "INSERT INTO project_media (id, project_id, media_type, preview_url, original_key, alt_en, alt_hi, sort_order, is_public) " +
-          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        ).bind(id, projectId, mediaType, previewUrl, key, altEn, altHi, sortOrder, isPublic ? 1 : 0),
+        env.DB.prepare(insertProjectMediaSql)
+          .bind(id, projectId, mediaType, previewUrl, key, altEn, altHi, sortOrder, isPublic ? 1 : 0, mediaType, projectId, CATEGORY_IMAGE_LIMIT),
         ...(isCover ? [env.DB.prepare(
-          "UPDATE projects SET cover_image_url = ?, updated_at = datetime('now') WHERE id = ?"
-        ).bind(previewUrl, projectId)] : []),
+          "UPDATE projects SET cover_image_url = ?, updated_at = datetime('now') " +
+          "WHERE id = ? AND EXISTS (SELECT 1 FROM project_media WHERE id = ?)"
+        ).bind(previewUrl, projectId, id)] : []),
         env.DB.prepare(
-          "INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id) VALUES (?, ?, ?, 'media', ?)"
-        ).bind(crypto.randomUUID(), admin.id, isPublic ? "media_uploaded_public" : "media_uploaded_draft", id),
+          "INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id) " +
+          "SELECT ?, ?, ?, 'media', ? WHERE EXISTS (SELECT 1 FROM project_media WHERE id = ?)"
+        ).bind(crypto.randomUUID(), admin.id, isPublic ? "media_uploaded_public" : "media_uploaded_draft", id, id),
       ];
+      let categoryFull = false;
       try {
-        await env.DB.batch(statements);
+        const results = await env.DB.batch(statements);
+        categoryFull = results[0]?.meta?.changes === 0;
+        if (categoryFull) throw new Error("category_image_limit");
       } catch {
         // Compensate for a repository upload whose D1 metadata transaction failed.
         // A missing file means a previous compensation attempt already succeeded.
@@ -1749,7 +1786,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
             githubStatus: cleanupStatus || undefined,
           }, 503);
         }
-        return json({ error: "media_metadata_save_failed", cleanupConfirmed: true }, 503);
+        return categoryFull ? categoryImageLimitResponse() : json({ error: "media_metadata_save_failed", cleanupConfirmed: true }, 503);
       }
       return json({ ok: true, id, previewUrl, mediaType, isPublic, isCover }, 201);
     } catch {
@@ -1872,10 +1909,9 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       const project = await env.DB.prepare("SELECT id FROM projects WHERE id = ?").bind(projectId).first<{ id: string }>();
       if (!project) return json({ error: "project_not_found" }, 404);
       const id = crypto.randomUUID();
-      await env.DB.prepare(
-        "INSERT INTO project_media (id, project_id, media_type, preview_url, original_key, alt_en, alt_hi, sort_order, is_public) " +
-        "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)"
-      ).bind(id, projectId, mediaType, previewUrl, altEn, altHi, sortOrder, body?.isPublic === true ? 1 : 0).run();
+      const inserted = await env.DB.prepare(insertProjectMediaSql)
+        .bind(id, projectId, mediaType, previewUrl, null, altEn, altHi, sortOrder, body?.isPublic === true ? 1 : 0, mediaType, projectId, CATEGORY_IMAGE_LIMIT).run();
+      if (inserted.meta?.changes === 0) return categoryImageLimitResponse();
       await env.DB.prepare(
         "INSERT INTO audit_logs (id, admin_user_id, action, target_type, target_id) VALUES (?, ?, ?, 'media', ?)"
       ).bind(crypto.randomUUID(), admin.id, body?.isPublic === true ? "media_added_public" : "media_added_draft", id).run();
