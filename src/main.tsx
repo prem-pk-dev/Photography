@@ -35,6 +35,6 @@ if (publicPage && "serviceWorker" in navigator && window.isSecureContext) {
       // The website still works normally if the browser disables service workers.
     });
   };
-  if (document.readyState === "complete") register();
-  else window.addEventListener("load", register, { once: true });
+  // Do not wait for third-party photos, fonts, or video to finish loading.
+  window.setTimeout(register, 0);
 }
