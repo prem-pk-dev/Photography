@@ -38,6 +38,10 @@ export function renderSeoHtml(template, pathname, language = "en") {
   html = upsertMeta(html, "property", "og:image", SHARE_IMAGE);
   html = upsertMeta(html, "property", "og:image:alt", "Golden Films portfolio preview image");
 
+  if (["/admin", "/login", "/register"].includes(pathname)) {
+    html = html.replace(/^ *<link rel="(?:manifest|apple-touch-icon)"[^>]*>\n/gm, "");
+  }
+
   const canonical = '<link rel="canonical" href="' + escapeAttribute(metadata.canonical) + '" />';
   const canonicalMatcher = /<link\s+rel=["']canonical["'][^>]*>/i;
   html = canonicalMatcher.test(html)
