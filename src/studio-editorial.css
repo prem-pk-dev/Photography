@@ -422,3 +422,26 @@
   }
 }
 @keyframes studio-menu-in {from {opacity:0;transform:translateY(-5px);}}
+
+/* Published galleries only: keep the cover prominent and the thumbnails in their own grid. */
+.route-portfolio .portfolio-published-list {display:grid;gap:clamp(20px,4vw,40px);margin-block:18px;}
+.route-portfolio .portfolio-published-list:empty {display:none;}
+.route-portfolio .portfolio-published-project + .portfolio-published-project {border-top:1px solid var(--studio-rule);padding-block-start:clamp(20px,4vw,40px);}
+.route-portfolio .portfolio-project-summary {display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(12px,3vw,24px);align-items:start;}
+.route-portfolio .portfolio-project-summary .project-image {aspect-ratio:4 / 3;}
+.route-portfolio .portfolio-project-summary .project-card-copy {display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere;padding-top:0;}
+.route-portfolio .portfolio-project-summary .project-card-copy h4 {margin:0;font-size:clamp(20px,3vw,30px);}
+.route-portfolio .portfolio-project-summary .portfolio-project-description {font-size:inherit;line-height:1.6;text-transform:none;letter-spacing:normal;}
+.route-portfolio .portfolio-project-gallery {display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(8px,2vw,16px);margin:16px 0 0;padding:0;list-style:none;}
+.route-portfolio .portfolio-project-photo {position:relative;min-width:0;aspect-ratio:4 / 3;overflow:hidden;border:1px solid var(--studio-rule);border-radius:8px;background:var(--studio-deep);}
+.route-portfolio .portfolio-project-photo img {display:block;width:100%;height:100%;object-fit:cover;}
+@media (min-width:350px) {
+  .route-portfolio .portfolio-project-gallery {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (min-width:680px) {
+  .route-portfolio .portfolio-project-summary {grid-template-columns:minmax(0,1fr) minmax(0,2fr);}
+  .route-portfolio .portfolio-project-gallery {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media (min-width:1000px) {
+  .route-portfolio .portfolio-project-gallery {grid-template-columns:repeat(4,minmax(0,1fr));}
+}

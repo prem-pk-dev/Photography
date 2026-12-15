@@ -868,6 +868,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
   const [projects, setProjects] = useState<AdminProject[]>([]);
   const [categories, setCategories] = useState<AdminProjectCategory[]>([]);
   const [media, setMedia] = useState<AdminProjectMedia[]>([]);
+  const [imageQuota, setImageQuota] = useState<{counts: Record<string, number>; limit: number} | null>(null);
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -901,6 +902,13 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
   const firstProjectField = useRef<HTMLInputElement>(null);
   const [storage, setStorage] = useState<"checking"|"configured"|"unavailable">("checking");
   const videoUpload = uploadFile?.type.startsWith("video/") === true;
+  const activeProject = projects.find(item => item.id === selectedProjectId);
+  const categorySlug = activeProject?.category_slug;
+  const categoryName = categories.find(item => item.slug === categorySlug)?.title_en || categorySlug;
+  const categoryCount = categorySlug && imageQuota ? (imageQuota.counts[categorySlug] ?? 0) : null;
+  const categoryIsFull = imageQuota !== null && categoryCount !== null && categoryCount >= imageQuota.limit;
+  const linkImageBlocked = categoryIsFull && mediaForm.mediaType === "image";
+  const uploadImageBlocked = categoryIsFull && !!uploadFile && !videoUpload;
 
   const load = async () => {
     setLoading(true);
@@ -908,7 +916,8 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       const response = await fetch("/api/admin/projects", { credentials: "same-origin", cache: "no-store" });
       if (response.status === 401) { window.location.replace("/login"); return; }
       if (!response.ok) throw new Error("projects_unavailable");
-      const data = await response.json() as { projects: AdminProject[]; categories: AdminProjectCategory[]; media: AdminProjectMedia[] };
+      const data = await response.json() as { projects: AdminProject[]; categories: AdminProjectCategory[]; media: AdminProjectMedia[]; categoryImageCounts?: Record<string, number>; categoryImageLimit?: number };
+      setImageQuota(data.categoryImageCounts && data.categoryImageLimit ? {counts: data.categoryImageCounts, limit: data.categoryImageLimit} : null);
       setProjects(data.projects ?? []);
       setCategories(data.categories ?? []);
       setMedia(data.media ?? []);
@@ -946,14 +955,15 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       setSelectedProjectId(data.id);
       setMessage(project.status === "draft" ? "Draft saved. You can now upload project photos or videos below." : "Project saved and published.");
       await load();
-    } catch {
-      setMessage("Could not save project. Check the category, HTTPS cover URL and database schema.");
+    } catch (error) {
+      setMessage(error instanceof Error && error.message === "category_image_limit" ? uploadFacingError(error.message) : "Could not save project. Check the category, HTTPS cover URL and database schema.");
     } finally { setSaving(false); }
   };
 
   const addMedia = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedProjectId) { setMessage("Save a project first, then add media."); return; }
+    if (linkImageBlocked) { setMessage(uploadFacingError("category_image_limit")); return; }
     setSaving(true);
     setMessage("");
     try {
@@ -965,7 +975,15 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
           altEn: mediaForm.altEn, altHi: mediaForm.altHi, sortOrder: Number(mediaForm.sortOrder), isPublic: mediaForm.isPublic
         })
       });
-      if (!response.ok) throw new Error("media_save_failed");
+      if (!response.ok) {
+        const data = await response.json().catch(() => null) as {error?: string} | null;
+        if (data?.error === "category_image_limit") {
+          setMessage(uploadFacingError(data.error));
+          await load();
+          return;
+        }
+        throw new Error("media_save_failed");
+      }
       setMediaForm(current => ({ ...current, previewUrl: "", altEn: "", altHi: "", isPublic: false }));
       setMessage("Hosted media URL saved.");
       await load();
@@ -977,6 +995,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
   const uploadMedia = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canPublish || !selectedProjectId || !uploadFile || saving || storage !== "configured" || !uploadAcknowledged || uploadPhotoSize.invalid) return;
+    if (uploadImageBlocked) { setUploadMessage(uploadFacingError("category_image_limit")); return; }
     if (!uploadFile.size || uploadFile.size > maxUploadBytes) { setUploadMessage("Choose a file no larger than 20 MiB."); return; }
     const target = event.currentTarget;
     setSaving(true);
@@ -998,6 +1017,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       const data = await response.json() as { error?: string; githubStatus?:number; previewUrl?:string; isCover?:boolean };
       if (!response.ok) {
         setUploadMessage(uploadFacingError(data.error, response.status, data.githubStatus));
+        if (data.error === "category_image_limit") await load();
         return;
       }
       invalidateMediaLibrary();
@@ -1117,6 +1137,10 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
     </div>
     <form onSubmit={addMedia} style={{ marginTop: 28 }}>
       <h3>Add hosted media URL</h3>
+      {imageQuota && categoryCount !== null && <p className="form-notice" role="status">
+        <strong>{categoryName}: {categoryCount} / {imageQuota.limit} gallery photos</strong>. Includes drafts across projects; videos and the category tile cover don’t count.
+        {categoryIsFull && " Photo limit reached. Replace an existing photo or choose another category."}
+      </p>}
       <p className="section-subtitle">Media is hidden by default unless you check Publish this media. The external source file is never deleted by this site.</p>
       <div className="services-grid" style={{ marginTop: 16 }}>
         <label style={{ display: "grid", gap: 8, fontSize: 12 }}>Project
@@ -1143,10 +1167,14 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
       </div>
       <MediaLibraryPicker key={mediaForm.mediaType} kind={mediaForm.mediaType === "video" ? "video" : "image"} disabled={saving || !selectedProjectId}
         onSelect={url => setMediaForm(old => ({...old,previewUrl:url}))} />
-      <button className="button button-outline" type="submit" disabled={saving || !selectedProjectId} style={{ marginTop: 18 }}>Add media URL</button>
+      <button className="button button-outline" type="submit" disabled={saving || !selectedProjectId || linkImageBlocked} style={{ marginTop: 18 }}>Add media URL</button>
     </form>
     <section id="project-file-upload" className="asset-upload-card">
     <h3>Upload to the media library</h3>
+    {imageQuota && categoryCount !== null && <p className="form-notice" role="status">
+      <strong>{categoryName}: {categoryCount} / {imageQuota.limit} gallery photos</strong>.
+      {categoryIsFull && " Photo limit reached. You can still upload videos or replace an existing photo."}
+    </p>
     <p>{selectedProjectId?("Project: "+(projects.find(item=>item.id===selectedProjectId)?.title_en||projects.find(item=>item.id===selectedProjectId)?.slug||"selected project")):"Save a draft project above, then upload its first image or video."}</p>
     {!selectedProjectId && !loading && <button className="button button-outline" type="button" onClick={()=>firstProjectField.current?.focus()}>Start a project draft</button>}
     {!canPublish&&<p>Direct public uploads are owner-only. Editors can attach approved hosted URLs to drafts.</p>}
@@ -1195,7 +1223,7 @@ function AdminPortfolioManager({ canPublish }: { canPublish: boolean }) {
         </label>
         <label className="admin-check-row asset-consent"><input type="checkbox" disabled={!uploadFile} checked={uploadAcknowledged} onChange={e=>setUploadAcknowledged(e.target.checked)}/><span><strong>I have permission to publish this file</strong><small>The direct GitHub link is public, even for a website draft.</small></span></label>
       </div>
-      <button className="button button-gold" type="submit" disabled={saving || !uploadFile || !selectedProjectId || !uploadAcknowledged || uploadPhotoSize.invalid}>{saving ? "Uploading…" : "Upload public file"}</button>
+      <button className="button button-gold" type="submit" disabled={saving || !uploadFile || !selectedProjectId || !uploadAcknowledged || uploadPhotoSize.invalid || uploadImageBlocked}>{saving ? "Uploading…" : "Upload public file"}</button>
     </form>}
     {uploadMessage && <p className="form-notice" role="status">{uploadMessage}</p>}
     </section>
@@ -2020,16 +2048,26 @@ function PortfolioPageContent() {
       {loadState === "error" && <p role="status">{language === "hi" ? "प्रकाशित काम अभी लोड नहीं हुआ। नमूने नीचे हैं।" : "Published work could not load. Any available samples are shown below."}</p>}
       {loadState === "ready" && visibleProjects.length === 0 && sampleProjects.length === 0 && <p className="section-subtitle">{language === "hi" ? "इस कैटेगरी में अभी कोई प्रकाशित प्रोजेक्ट नहीं है।" : "There are no published projects in this selection yet."}</p>}
       {visibleProjects.length > 0 && <h3>{language === "hi" ? "प्रकाशित प्रोजेक्ट" : "Published projects"}</h3>}
-      <div className="featured-grid">{visibleProjects.map(project => {
+      <div className="portfolio-published-list">{visibleProjects.map(project => {
         const title = (language === "hi" ? project.title_hi : project.title_en) || project.title_en || project.slug;
         const description = language === "hi" ? project.description_hi : project.description_en;
-        return <article className="project-card" key={project.id}>
-          <div className="project-image" data-photo-frame><img src={project.cover_image_url} alt={title} loading="lazy" /><PhotoTrigger language={language}/></div>
-          <div className="project-card-copy"><h3>{title}</h3><p>{categoryTitle(project.category_slug)}{project.location ? " · " + project.location : ""}</p>{description && <p className="section-subtitle">{description}</p>}
-            {liveMedia.filter(item => item.project_id === project.id).map(item => item.media_type === "image"
-              ? <div key={item.id} className="category-image" data-photo-frame style={{ marginTop: 10 }}><img src={item.preview_url} alt={(language === "hi" ? item.alt_hi : item.alt_en) || item.alt_en || title} loading="lazy" /><PhotoTrigger language={language}/></div>
-              : <p key={item.id} style={{ marginTop: 10 }}><a className="text-link" href={item.preview_url} target="_blank" rel="noopener noreferrer">{language === "hi" ? "वीडियो देखें" : "Watch video"} <ArrowRight size={15}/></a></p>)}
+        const projectMedia = liveMedia.filter(item => item.project_id === project.id);
+        const galleryPhotos = projectMedia.filter(item => item.media_type === "image" && item.preview_url !== project.cover_image_url);
+        const videos = projectMedia.filter(item => item.media_type !== "image");
+        return <article className="project-card portfolio-published-project" key={project.id}>
+          <div className="portfolio-project-summary">
+            <div className="project-image" data-photo-frame><img src={project.cover_image_url} alt={title} loading="lazy" decoding="async" /><PhotoTrigger language={language}/></div>
+            <div className="project-card-copy">
+              <h4>{title}</h4><p>{categoryTitle(project.category_slug)}{project.location ? " · " + project.location : ""}</p>
+              {description && <p className="section-subtitle portfolio-project-description">{description}</p>}
+              {videos.map(item => <p key={item.id}><a className="text-link" href={item.preview_url} target="_blank" rel="noopener noreferrer">{language === "hi" ? "वीडियो देखें" : "Watch video"} <ArrowRight size={15}/></a></p>)}
+            </div>
           </div>
+          {galleryPhotos.length > 0 && <ul className="portfolio-project-gallery" aria-label={language === "hi" ? "प्रोजेक्ट की तस्वीरें" : "Project photos"}>
+            {galleryPhotos.map(item => <li key={item.id} className="portfolio-project-photo" data-photo-frame>
+              <img src={item.preview_url} alt={(language === "hi" ? item.alt_hi : item.alt_en) || item.alt_en || title} loading="lazy" decoding="async" /><PhotoTrigger language={language}/>
+            </li>)}
+          </ul>}
         </article>;
       })}</div>
       {sampleProjects.length > 0 && <section className="page-section">

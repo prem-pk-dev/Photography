@@ -23,6 +23,7 @@ export function normalizeUploadFile(file: File): File {
 }
 
 export function uploadFacingError(code?: string, status?: number, githubStatus?: number): string {
+  if (code === "category_image_limit") return "This category can hold up to 10 gallery photos across its projects. Replace an existing photo or choose another category.";
   if (status === 401 || code === "unauthorized") return "Your session has ended. Sign in again before uploading.";
   if (status === 403 || code === "forbidden") return "Only the owner can upload files to GitHub.";
   if (status === 413 || code === "file_too_large") return "Choose a file up to 20 MiB. For a larger reel, use its approved direct link.";
