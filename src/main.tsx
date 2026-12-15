@@ -26,3 +26,15 @@ function SiteEntry() {
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode><SiteLanguageProvider><SiteAssetsProvider><SiteEntry /></SiteAssetsProvider></SiteLanguageProvider></React.StrictMode>
 );
+
+
+// Installing is optional. Registration never delays or replaces the page's network requests.
+if (publicPage && "serviceWorker" in navigator && window.isSecureContext) {
+  const register = () => {
+    void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {
+      // The website still works normally if the browser disables service workers.
+    });
+  };
+  // Do not wait for third-party photos, fonts, or video to finish loading.
+  window.setTimeout(register, 0);
+}
