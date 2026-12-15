@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import Pages from "./Pages";
+import {SiteLanguageProvider,useSiteLanguage} from "./SiteLanguage";
 import {PhotoViewer} from "./PhotoViewer";
 import {SiteAssetsProvider} from "./SiteAssets";
 import "./styles.css";
@@ -17,8 +18,11 @@ const path = window.location.pathname.replace(/\/$/, "") || "/";
 const app = path === "/" ? <App /> : <Pages />;
 
 const publicPage = !["/admin", "/login", "/register"].includes(path);
-const hindi = new URLSearchParams(window.location.search).get("lang") === "hi";
+function SiteEntry() {
+  const language=useSiteLanguage();
+  return publicPage ? <PhotoViewer hindi={language === "hi"}>{app}</PhotoViewer> : app;
+}
 
 createRoot(document.getElementById("root")!).render(
-  <React.StrictMode><SiteAssetsProvider>{publicPage ? <PhotoViewer hindi={hindi}>{app}</PhotoViewer> : app}</SiteAssetsProvider></React.StrictMode>
+  <React.StrictMode><SiteLanguageProvider><SiteAssetsProvider><SiteEntry /></SiteAssetsProvider></SiteLanguageProvider></React.StrictMode>
 );

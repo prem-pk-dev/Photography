@@ -1,3 +1,4 @@
+import {useSiteLanguage} from "./SiteLanguage";
 import "./home-services.css";
 import {PhotoTrigger} from "./PhotoViewer";
 import {PublicHeader,PublicFooter} from "./PublicChrome";
@@ -9,7 +10,7 @@ import {
   Film, Image as ImageIcon, MessageCircle, Send,
   WandSparkles
 } from "lucide-react";
-import { categories, heroImage, projects, type Language, type PortfolioGroup } from "./data";
+import { categories, heroImage, projects, type PortfolioGroup } from "./data";
 import { applySeoMetadata } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
 import { bookingPath } from "./bookingUi";
@@ -149,7 +150,7 @@ const filterKeys = ["all", "photography", "videography", "editing"] as const;
 export default function App() {
   const motion = useServiceIllustrations();
   const visualAssets=usePendingSiteAssets();
-  const [language] = useState<Language>(() => new URLSearchParams(window.location.search).get("lang") === "hi" ? "hi" : "en");
+  const language = useSiteLanguage();
   const [activeFilter, setActiveFilter] = useState<PortfolioGroup | "all">("all");
   const [reelContent, setReelContent] = useState<Record<string, string>>({});
   useEffect(() => {
