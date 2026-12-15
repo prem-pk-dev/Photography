@@ -1625,7 +1625,7 @@ function AdminDashboardPage() {
     {state === "error" && <div className="service-card"><h2>Admin service unavailable</h2><p>We could not verify your session. Please try again later.</p><a className="button button-outline" href="/login">Return to login</a></div>}
     {state === "authenticated" && <div className="admin-studio">
       <div className="admin-session-band">
-        <div><span className="admin-role"><LayoutDashboard size={15} aria-hidden="true" />{adminRole === "owner" ? "Owner" : "Editor"}</span><strong>{email}</strong></div>
+        <div><span className={adminRole === "owner" ? "admin-role is-owner" : "admin-role"}><LayoutDashboard size={15} aria-hidden="true" />{adminRole === "owner" ? "Owner" : "Editor"}</span><strong>{email}</strong></div>
         <button type="button" className="button button-outline" onClick={logout}><LogOut size={15}/> Sign out</button>
       </div>
       <div className="admin-studio-layout">

@@ -27,6 +27,7 @@
 .admin-session-band strong {font-size:13px; overflow-wrap:anywhere; color:var(--admin-muted);}
 .admin-session-band .button {min-height:44px; padding:6px 10px; border-radius:8px; font-size:12px;}
 .admin-role,.admin-status-chip {display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; color:var(--admin-accent); background:var(--studio-dark-gold-soft); font-size:11px; font-weight:650; line-height:1.45; white-space:nowrap;}
+.admin-role.is-owner {min-height:44px; padding:6px 11px; gap:8px; border:1px solid #b78d53; border-radius:8px; background:linear-gradient(135deg,#765023,#5b3e28); font-size:13px;}
 .admin-studio-layout {display:grid; grid-template-columns:minmax(170px,220px) minmax(0,1fr); gap:var(--admin-space); align-items:start; scroll-margin-top:calc(var(--admin-bar) + 8px);}
 .admin-studio .admin-studio-nav {display:grid; gap:8px; position:sticky; top:calc(var(--admin-bar) + 14px); margin:0; padding:10px; border:1px solid var(--studio-frame-edge); border-radius:18px;}
 .admin-studio .admin-studio-nav a {display:grid; grid-template-columns:17px minmax(0,1fr); align-items:center; gap:9px; min-height:51px; padding:8px 9px; background:var(--admin-surface); border:1px solid var(--admin-line); border-radius:12px; color:var(--admin-text); line-height:1.2; box-shadow:0 3px 0 var(--admin-field); text-decoration:none;}
