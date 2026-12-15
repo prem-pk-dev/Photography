@@ -98,14 +98,19 @@ test("authenticated editor can add a safe external media URL as a private draft"
   const audit = db.writes.find(write => write.query.includes("INSERT INTO audit_logs"));
   assert.ok(insert);
   assert.ok(audit);
+  assert.equal(insert.values[0], payload.id);
   assert.deepEqual(insert.values.slice(1), [
     "project-1",
     "image",
     "https://cdn.example.test/portfolio/wedding.jpg",
+    null,
     "Wedding portrait",
     "विवाह चित्र",
     4,
     0,
+    "image",
+    "project-1",
+    10,
   ]);
   assert.equal(audit.values[1], "admin-1");
   assert.equal(audit.values[2], "media_added_draft");

@@ -40,3 +40,21 @@ request for the same slot. Rejected, cancelled and completed requests do not use
 capacity. A full or blocked slot returns `409 slot_unavailable` on request; the
 existing duplicate-request error is preserved when the slot is not full.
 Confirming an existing pending request does not consume a second place.
+
+### Admin portfolio gallery capacity
+
+An authenticated `GET /api/admin/projects` also returns
+`categoryImageLimit: 10` and `categoryImageCounts` (a map from canonical
+category slug to its photo count; missing keys mean zero).
+
+The limit covers project-media image entries across all projects in a category,
+including unpublished projects and hidden images. Videos and independently
+managed category-card covers do not count. An uploaded photo that also serves
+as a project cover is still just one gallery entry.
+
+Both `POST /api/admin/projects/media` and
+`POST /api/admin/projects/media/upload` enforce this limit, including for
+concurrent writes. Moving a project via `POST /api/admin/projects/save` cannot
+increase a category beyond capacity. Rejections return HTTP 409 with
+`{"error":"category_image_limit","limit":10}`. Existing photos are not removed
+or hidden by this rule; replacing a media URL in place does not add an entry.

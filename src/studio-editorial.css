@@ -422,3 +422,9 @@
   }
 }
 @keyframes studio-menu-in {from {opacity:0;transform:translateY(-5px);}}
+
+/* Keep the gallery grid separate from the project cover. */
+.portfolio-project-gallery {grid-template-columns:repeat(var(--columns,1),minmax(0,1fr));}
+@media(min-width:350px){.portfolio-project-gallery{--columns:2}}
+@media(min-width:680px){.portfolio-project-gallery{--columns:3}.portfolio-project-summary{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
+@media(min-width:1000px){.portfolio-project-gallery{--columns:4}}

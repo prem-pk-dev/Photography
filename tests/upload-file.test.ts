@@ -22,3 +22,9 @@ test("photo picker exposes extensions and upload failures have actionable messag
   assert.match(uploadFacingError(undefined, 401), /Sign in/);
   assert.match(uploadFacingError("file_signature_mismatch"), /contents/);
 });
+
+test("category quota conflict gives a distinct photo limit message", () => {
+  const message = uploadFacingError("category_image_limit", 409);
+  assert.match(message, /10 gallery photos/);
+  assert.match(message, /Replace an existing photo/);
+});
