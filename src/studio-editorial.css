@@ -5,8 +5,8 @@
 }
 .public-home .hero-image-shade {
   background:
-    linear-gradient(0deg,#1a1119ed 0%,#1a1119a0 32%,transparent 78%),
-    linear-gradient(100deg,#20131ce8 0%,#20131cb0 31%,#20131c12 75%);
+    linear-gradient(0deg,#1a11194d,transparent 28%),
+    linear-gradient(95deg,#20131ce8,#20131cb8 44%,#20131c0a 78%);
 }
 .public-home .hero-visual::before {
   content:"";position:absolute;inset:clamp(9px,1.5vw,22px);z-index:1;pointer-events:none;
@@ -196,12 +196,13 @@
 }
 .admin-shell .studio-auth-card .button-gold {min-block-size:46px;}
 
-/* Bright user-supplied covers still need a dark text zone on phones. */
-@media (max-width:560px) {
-  .public-home .hero-image-shade {
-    background:
-      linear-gradient(180deg,#170e17bf 0%,#170e17c7 52%,#170e1740 76%,#170e17c9 100%),
-      linear-gradient(95deg,#21111a91,transparent 95%);
+/* Let the shade follow the copy, not the height or crop of the photo. */
+@media (max-width:820px) {
+  .public-home .hero-image-shade {background:linear-gradient(0deg,#170e179c,transparent 12%);}
+  .public-home .hero-description {position:relative;}
+  .public-home .hero-description::before {
+    content:"";position:absolute;inset:-100vh -100vw -56px;z-index:-1;pointer-events:none;
+    background:linear-gradient(#170e17b8 calc(100% - 56px),transparent);
   }
 }
 
