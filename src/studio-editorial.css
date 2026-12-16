@@ -382,10 +382,15 @@
 .public-shell .section-heading h2 {font-weight:680;}
 .public-shell :is(.booking-card,.enquiry-panel,.service-offer) {background-color:var(--studio-surface);}
 .public-shell .studio-footer h2 {font-family:var(--ui-sans);}
-@media(min-width:1100px) {
-  .public-shell .studio-header .main-nav a[aria-current]::before {
-    content:"";position:absolute;inset:7px -7px;border-radius:999px;
-    background:#f3d09f17;pointer-events:none;
+@media (width > 820px) {
+  .public-shell .studio-header .main-nav {gap:4px;}
+  .public-shell .studio-header .main-nav a {
+    justify-content:center;padding:0 clamp(6px,.75vw,11px);border:1px solid #f3d09f20;
+    border-radius:12px;background:#fff1;
+  }
+  .public-shell .studio-header .main-nav a::after {display:none;}
+  .public-shell .studio-header .main-nav a:is([aria-current],:hover,:focus-visible) {
+    background:var(--studio-dark-gold-soft);border-color:var(--studio-frame-edge);color:var(--gold-bright);
   }
 }
 
