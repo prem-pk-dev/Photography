@@ -143,6 +143,10 @@
 .admin-shell .admin-record {border-block-end-color:var(--studio-dark-line);}
 .admin-shell .admin-history summary {min-block-size:44px;}
 .admin-shell .admin-studio-panels select {min-inline-size:0;max-inline-size:100%;}
+.media-workbench-controls .button.video-library-toggle {
+  width:100%;justify-content:start;gap:7px;padding:5px 9px;text-align:start;border-radius:9px;
+}
+.media-workbench-controls .button.video-library-toggle:disabled {opacity:.75;}
 .admin-shell .admin-media-library-choice {
   padding:8px;box-shadow:0 8px 20px #1a101630;
 }

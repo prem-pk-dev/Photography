@@ -48,9 +48,9 @@ export function MediaLibraryPicker({ kind, disabled, onSelect }: { kind: Kind; d
 
   const matches = catalog.items.filter(item => item.type === kind && item.path.toLowerCase().includes(search.trim().toLowerCase()));
   return <div className="admin-media-library">
-    <button className="button button-outline" type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)}>
+    <button className={"button button-outline" + (kind === "video" ? " video-library-toggle" : "")} type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)}>
       {kind === "image" ? <ImageIcon size={16} aria-hidden="true" /> : <Film size={16} aria-hidden="true" />}
-      {open ? "Close media library" : kind === "image" ? "Choose existing photo" : "Choose existing video"}
+      {kind === "image" ? (open ? "Close media library" : "Choose existing photo") : (open ? "Close library" : "Video library")}
     </button>
     {open && <div className="admin-media-library-panel">
       <p>Choose a file already in GitHub. Nothing is uploaded or published when you select it.</p>
