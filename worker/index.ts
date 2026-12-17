@@ -1,4 +1,5 @@
 import { listReusableMedia, reusableSavedMedia } from "./media-library.ts";
+import { CUSTOMER_PASSWORD_MIN_LENGTH } from "../src/customerPasswordPolicy.ts";
 import { assetSlots, type AssetReplacement } from "../src/assetSlots.ts";
 
 interface D1Result<T = unknown> {
@@ -477,8 +478,8 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       const body = await readAdminJson(request, 8192);
       const email = cleanText(body?.email, 254).toLowerCase();
       const password = typeof body?.password === "string" ? body.password : "";
-      if (!isValidEmail(email) || password.length < 12 || password.length > 128) {
-        return json({ error: "validation_failed", requirements: "Use a valid email and a 12–128 character password." }, 400);
+      if (!isValidEmail(email) || password.length < CUSTOMER_PASSWORD_MIN_LENGTH || password.length > 128) {
+        return json({ error: "validation_failed", requirements: `Use a valid email and a ${CUSTOMER_PASSWORD_MIN_LENGTH}–128 character password.` }, 400);
       }
       let account: CustomerSession | null = null;
       if (path.endsWith("register")) {
