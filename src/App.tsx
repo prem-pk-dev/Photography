@@ -231,7 +231,7 @@ export default function App() {
             <h1>{t.heroTitle}</h1>
             <p className="hero-description">{t.heroText}</p>
             <div className="hero-buttons">
-              <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "तारीखों का अनुरोध करें" : "Request dates"}</a>
+              <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "बुकिंग करें" : "Book now"}</a>
               <a className="button button-outline" href="#featured">{t.viewPortfolio}<ArrowDownRight size={17} /></a>
             </div>
             <a className="button button-outline hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
@@ -352,9 +352,9 @@ export default function App() {
         <aside className="studio-callout section-wrap" aria-labelledby="studio-callout-title">
           <div><p className="eyebrow"><span />{language === "hi" ? "बुकिंग" : "STUDIO BOOKINGS"}</p>
             <h2 id="studio-callout-title">{language === "hi" ? "आपकी अगली कहानी कब है?" : "When is your next story?"}</h2>
-            <p>{language === "hi" ? "इवेंट की तारीखें और समय भेजें। स्टूडियो की मंज़ूरी के बाद ही बुकिंग पक्की होगी।" : "Send your event dates and times. The studio will confirm your booking after review."}</p>
+            <p>{language === "hi" ? "तारीख और समय चुनें। हम जाँचकर बुकिंग पक्की करेंगे।" : "Pick a date and time. We’ll review your request before confirming."}</p>
           </div>
-          <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "बुकिंग का अनुरोध करें" : "Request a booking"}<ArrowRight size={16} /></a>
+          <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "बुकिंग करें" : "Book now"}<ArrowRight size={16} /></a>
         </aside>
         <section className="contact-section section-wrap" id="contact">
           <div className="contact-copy">

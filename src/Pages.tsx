@@ -849,7 +849,7 @@ function ContactContentPage() {
       <a href="tel:+918949800427"><span>{language === "hi" ? "फोन" : "Phone"}</span><strong>+91 89498 00427</strong><ArrowRight size={17}/></a>
       <a href="https://wa.me/918949800427" target="_blank" rel="noopener noreferrer"><span>WhatsApp</span><strong>{language === "hi" ? "चैट खोलें" : "Open a chat"}</strong><ArrowRight size={17}/></a>
       <a href="mailto:prem92006@gmail.com"><span>{language === "hi" ? "ईमेल" : "Email"}</span><strong>prem92006@gmail.com</strong><ArrowRight size={17}/></a>
-      <a href={localizedPath(bookingPath,language)}><span>{language === "hi" ? "बुकिंग" : "Booking"}</span><strong>{language === "hi" ? "तारीखों का अनुरोध करें" : "Request dates"}</strong><ArrowRight size={17}/></a>
+      <a href={localizedPath(bookingPath,language)}><span>{language === "hi" ? "बुकिंग" : "Booking"}</span><strong>{language === "hi" ? "बुकिंग करें" : "Book now"}</strong><ArrowRight size={17}/></a>
       <a href={localizedPath("/services", language)}><span>{language === "hi" ? "सेवाएँ" : "Services"}</span><strong>{language === "hi" ? "सेवाओं की तुलना करें" : "Compare services"}</strong><ArrowRight size={17}/></a>
     </aside>
     </div>
@@ -1761,6 +1761,8 @@ function CustomerBookingPage() {
   const [phone,setPhone] = useState("");
   const [password,setPassword] = useState("");
   const [service,setService] = useState("photography");
+  const [duration,setDuration] = useState<"one"|"multiple">("one");
+  const [requestSent,setRequestSent] = useState(false);
   const [startDate,setStartDate] = useState("");
   const [endDate,setEndDate] = useState("");
   const [startTime,setStartTime] = useState("");
@@ -1833,14 +1835,15 @@ function CustomerBookingPage() {
     finally{setBusy(false);}
   };
   const requestDates = async (e:FormEvent<HTMLFormElement>) => {
-    e.preventDefault();if(busy||checkingSession||bookingState!=="ready")return;setBookingNotice("");
+    e.preventDefault();if(busy||checkingSession||bookingState!=="ready")return;setBookingNotice("");setRequestSent(false);
     if(!customer){
       setEmail(current=>current||contactEmail);
       setPhone(current=>current||contactPhone);
       accountEmailRef.current?.focus();
       return;
     }
-    if(!startDate||!endDate||!startTime||!endTime||startDate<today||endDate<startDate||(startDate===endDate&&endTime<=startTime)){
+    const finishDate = duration==="one" ? startDate : endDate;
+    if(!startDate||!finishDate||!startTime||!endTime||startDate<today||finishDate<startDate||(startDate===finishDate&&endTime<=startTime)){
       setBookingNotice(t("Choose today or a future date. The event must end after it starts.","आज या आगे की तारीख चुनें। इवेंट खत्म होने का समय शुरू होने के बाद होना चाहिए।"));return;
     }
     const digits=contactPhone.replace(/\D/g,"");
@@ -1849,11 +1852,11 @@ function CustomerBookingPage() {
     }
     setBusy(true);
     try{
-      const r=await fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({startDate,endDate,startTime,endTime,serviceSlug:service,address:address.trim(),contactPhone:contactPhone.trim(),contactEmail:contactEmail.trim()})});
+      const r=await fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({startDate,endDate:finishDate,startTime,endTime,serviceSlug:service,address:address.trim(),contactPhone:contactPhone.trim(),contactEmail:contactEmail.trim()})});
       const d=await r.json();
       if(r.status===401)throw new Error("customer_login_required");
       if(!r.ok||d.booking?.status!=="pending")throw new Error(d.error||"booking_failed");
-      setBookingNotice(t("Request sent. It’s pending until Golden Films confirms it.","अनुरोध भेज दिया। Golden Films की पुष्टि अभी बाकी है।"));
+      setRequestSent(true);
       setStartDate("");setEndDate("");setStartTime("");setEndTime("");setAddress("");void loadBookings();
     }catch(e){
       const code=e instanceof Error?e.message:"booking_failed";setBookingNotice(failText(code));
@@ -1866,53 +1869,62 @@ function CustomerBookingPage() {
       const r=await fetch("/api/customer/logout",{method:"POST",credentials:"same-origin"});
       if(!r.ok)throw new Error();
       setCustomer(null);setBookings([]);setName("");setEmail("");setPhone("");setPassword("");
-      setStartDate("");setEndDate("");setStartTime("");setEndTime("");setAddress("");setContactPhone("");setContactEmail("");setBookingNotice("");
+      setStartDate("");setEndDate("");setStartTime("");setEndTime("");setAddress("");setContactPhone("");setContactEmail("");setBookingNotice("");setRequestSent(false);setDuration("one");
       setAccountNotice(t("Signed out.","साइन आउट हो गया।"));
     }catch{setAccountNotice(t("Sign out failed. Try again.","साइन आउट नहीं हुआ। फिर कोशिश करें।"));}finally{setBusy(false);}
   };
-  return <SiteFrame eyebrow={t("THE GOLDEN FILMS BOOKING DESK","गोल्डन फिल्म्स बुकिंग")} title={t("Request a booking","बुकिंग का अनुरोध करें")}>
-    <p className="booking-intro">{t("Choose your event dates and times. Sign in to send the request. Golden Films confirms bookings manually; there’s no online payment.","इवेंट की तारीखें और समय चुनें। अनुरोध भेजने के लिए साइन इन करें। बुकिंग की पुष्टि Golden Films करेगा। ऑनलाइन पेमेंट नहीं है।")}</p>
+  return <SiteFrame eyebrow={t("THE GOLDEN FILMS BOOKING DESK","गोल्डन फिल्म्स बुकिंग")} title={t("Book a service","बुकिंग करें")}>
+    <p className="booking-intro">{t("Pick your date and time, add your contact details, and send. Your booking is confirmed only after we approve it.","तारीख और समय चुनें। अपना पता और नंबर दें, फिर रिक्वेस्ट भेजें। हमारी मंज़ूरी के बाद ही बुकिंग पक्की होगी।")}</p>
+    <p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Need help? Contact us","मदद चाहिए? हमसे बात करें")} <ArrowRight size={15} aria-hidden="true"/></a></p>
     <div className="booking-layout">
       <section className="service-card booking-card" aria-labelledby="booking-details-heading">
-        <p className="eyebrow">01 · {t("Booking request","बुकिंग अनुरोध")}</p><h2 id="booking-details-heading">{t("Event details","इवेंट की जानकारी")}</h2>
+        <p className="eyebrow">01 · {t("Date, time and contact","तारीख, समय और संपर्क")}</p><h2 id="booking-details-heading">{t("When and where?","कार्यक्रम कब और कहाँ है?")}</h2>
         <form className="enquiry-form" onSubmit={requestDates}>
           <label>{t("Service","सेवा")}<select name="serviceSlug" disabled={busy} value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</select></label>
           <fieldset style={{minInlineSize:0,margin:0,padding:0,border:0}}>
-            <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{t("From (IST)","शुरुआत (IST)")}</legend>
+            <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{t("How many days?","कितने दिन?")}</legend>
+            <div className="filter-row" style={{margin:0}}>
+              <button type="button" className={"filter-chip "+(duration==="one"?"active":"")} aria-pressed={duration==="one"} disabled={busy} onClick={()=>setDuration("one")}>{t("One day","एक दिन")}</button>
+              <button type="button" className={"filter-chip "+(duration==="multiple"?"active":"")} aria-pressed={duration==="multiple"} disabled={busy} onClick={()=>setDuration("multiple")}>{t("Multiple days","कई दिन")}</button>
+            </div>
+          </fieldset>
+          <fieldset style={{minInlineSize:0,margin:0,padding:0,border:0}}>
+            <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{duration==="one"?t("Date and start time","तारीख और शुरू होने का समय"):t("Starts","शुरू होगा")}</legend>
             <div className="booking-filters">
-              <label>{t("Start date","शुरू होने की तारीख")}<input required disabled={busy} name="startDate" type="date" min={today} value={startDate} onChange={e=>{const next=e.target.value;setStartDate(next);setEndDate(previous=>!previous||previous===startDate||previous<next?next:previous);}} aria-describedby="booking-date-hint"/></label>
+              <label>{duration==="one"?t("Date","तारीख"):t("Start date","पहली तारीख")}<input required disabled={busy} name="startDate" type="date" min={today} value={startDate} onChange={e=>{const next=e.target.value;setStartDate(next);setEndDate(previous=>!previous||previous===startDate||previous<next?next:previous);}} aria-describedby="booking-date-hint"/></label>
               <label>{t("Start time","शुरू होने का समय")}<input required disabled={busy} name="startTime" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label>
             </div>
           </fieldset>
           <fieldset style={{minInlineSize:0,margin:0,padding:0,border:0}}>
-            <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{t("To (IST)","समाप्ति (IST)")}</legend>
+            <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{duration==="one"?t("End time","खत्म होने का समय"):t("Ends","खत्म होगा")}</legend>
             <div className="booking-filters">
-              <label>{t("End date","खत्म होने की तारीख")}<input required disabled={busy} name="endDate" type="date" min={startDate||today} value={endDate} onChange={e=>setEndDate(e.target.value)} aria-describedby="booking-date-hint"/></label>
+              {duration==="multiple"&&<label>{t("End date","आखिरी तारीख")}<input required disabled={busy} name="endDate" type="date" min={startDate||today} value={endDate} onChange={e=>setEndDate(e.target.value)} aria-describedby="booking-date-hint"/></label>}
               <label>{t("End time","खत्म होने का समय")}<input required disabled={busy} name="endTime" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)}/></label>
             </div>
           </fieldset>
-          <small id="booking-date-hint">{t("For a one-day event, use the same date for From and To. All times are in India Standard Time.","एक दिन के इवेंट के लिए दोनों जगह वही तारीख चुनें। सभी समय भारतीय मानक समय (IST) में हैं।")}</small>
-          <label>{t("Event address","इवेंट का पता")}<textarea required disabled={busy} name="address" rows={3} minLength={5} maxLength={500} value={address} onChange={e=>setAddress(e.target.value)}/></label>
+          <small id="booking-date-hint">{t("Times are in India time (IST).","समय भारत का है (IST)।")}</small>
+          <label>{t("Event address","कार्यक्रम का पता")}<textarea required disabled={busy} name="address" rows={3} minLength={5} maxLength={500} value={address} onChange={e=>setAddress(e.target.value)}/></label>
           <label>{t("Mobile number","मोबाइल नंबर")}<input required disabled={busy} name="contactPhone" type="tel" autoComplete="tel" maxLength={30} value={contactPhone} onChange={e=>setContactPhone(e.target.value)}/></label>
           <label>{t("Email","ईमेल")}<input required disabled={busy} name="contactEmail" type="email" autoComplete="email" maxLength={254} value={contactEmail} onChange={e=>setContactEmail(e.target.value)}/></label>
-          <button className="button button-gold" disabled={busy||checkingSession||bookingState!=="ready"} formNoValidate={!customer}>{busy?t("Please wait…","कृपया रुकें…"):customer?t("Send booking request","बुकिंग का अनुरोध भेजें"):t("Sign in to send","भेजने के लिए साइन इन करें")}</button>
+          <button className="button button-gold" disabled={busy||checkingSession||bookingState!=="ready"} formNoValidate={!customer}>{busy?t("Please wait…","कृपया रुकें…"):customer?t("Send booking request","बुकिंग भेजें"):t("Sign in to send","भेजने के लिए लॉगिन करें")}</button>
         </form>
         {bookingState==="loading"&&<div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking booking service…","बुकिंग सेवा जाँची जा रही है…")}</div>}
         {bookingState==="unavailable"&&<div className="booking-empty" role="status"><p>{unavailableCopy.description}</p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Contact Golden Films","Golden Films से संपर्क करें")} <ArrowRight size={15}/></a><button type="button" className="button button-outline" onClick={()=>setReadinessVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
+        {requestSent&&<p className="form-notice" role="status"><strong>{t("Request sent","रिक्वेस्ट भेज दी गई")}</strong><br/>{t("Not confirmed yet. Check Booking status for our reply.","बुकिंग अभी पक्की नहीं है। जवाब नीचे बुकिंग की स्थिति में देखें।")}</p>}
         {bookingNotice&&<p className="form-notice" role="status">{bookingNotice}</p>}
       </section>
       <section className="service-card booking-card" id="booking-account" aria-labelledby="account-heading">
         <p className="eyebrow">02 · {t("Your account","आपका खाता")}</p>
-        {checkingSession?<><h2 id="account-heading">{t("Your booking account","आपका बुकिंग खाता")}</h2><div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking your session…","सेशन जाँचा जा रहा है…")}</div></>:!customer?<><h2 id="account-heading">{t("Sign in to book","बुकिंग के लिए साइन इन करें")}</h2>
+        {checkingSession?<><h2 id="account-heading">{t("Your booking account","आपका बुकिंग खाता")}</h2><div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking your session…","सेशन जाँचा जा रहा है…")}</div></>:!customer?<><h2 id="account-heading">{t("Sign in to book","बुकिंग के लिए लॉगिन करें")}</h2>
           <div className="filter-row" role="group" aria-label={t("Account options","खाते के विकल्प")}>
-            <button type="button" className={"filter-chip "+(mode==="login"?"active":"")} aria-pressed={mode==="login"} disabled={busy} onClick={()=>{setMode("login");setPassword("");setAccountNotice("");}}>{t("Sign in","साइन इन")}</button>
-            <button type="button" className={"filter-chip "+(mode==="register"?"active":"")} aria-pressed={mode==="register"} disabled={busy} onClick={()=>{setMode("register");setPassword("");setAccountNotice("");}}>{t("Create account","खाता बनाएँ")}</button>
+            <button type="button" className={"filter-chip "+(mode==="login"?"active":"")} aria-pressed={mode==="login"} disabled={busy} onClick={()=>{setMode("login");setPassword("");setAccountNotice("");}}>{t("Sign in","लॉगिन करें")}</button>
+            <button type="button" className={"filter-chip "+(mode==="register"?"active":"")} aria-pressed={mode==="register"} disabled={busy} onClick={()=>{setMode("register");setPassword("");setAccountNotice("");}}>{t("Create account","नया खाता बनाएँ")}</button>
           </div>
           <form className="enquiry-form" onSubmit={auth}>
             {mode==="register"&&<><label>{t("Full name","पूरा नाम")}<input required minLength={2} maxLength={100} autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>{t("Phone","फोन")}<input required type="tel" autoComplete="tel" maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
             <label>{t("Account email","खाते का ईमेल")}<input ref={accountEmailRef} required type="email" autoComplete="username" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
             <label>{t("Password","पासवर्ड")}<input required type="password" autoComplete={mode==="register"?"new-password":"current-password"} minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/>{mode==="register"&&<small>{t("At least 12 characters.","कम से कम 12 अक्षर।")}</small>}</label>
-            <button className="button button-gold" disabled={busy}>{busy?t("Please wait…","कृपया रुकें…"):mode==="register"?t("Create account","खाता बनाएँ"):t("Sign in","साइन इन")}</button>
+            <button className="button button-gold" disabled={busy}>{busy?t("Please wait…","कृपया रुकें…"):mode==="register"?t("Create account","नया खाता बनाएँ"):t("Sign in","लॉगिन करें")}</button>
           </form>
         </>:<><div className="booking-account-heading"><h2 id="account-heading">{customer.full_name}</h2><button type="button" className="button button-outline" disabled={busy} onClick={logout}>{t("Sign out","साइन आउट")}</button></div>
           <p className="section-subtitle">{t("Signed in. You can edit the phone and email for this event before submitting.","साइन इन है। भेजने से पहले इस इवेंट का मोबाइल नंबर और ईमेल बदल सकते हैं।")}</p>

@@ -53,7 +53,7 @@ export function PublicHeader({language,current}:{language:Language;current:strin
     <div className="header-actions">
       <button type="button" className="button button-outline studio-language" onClick={()=>setLanguage(hi?"en":"hi")} lang={hi?"en":"hi"} aria-label={hi?"View in English":"हिंदी में देखें"}>{hi?"EN":"हिंदी"}</button>
       <a className="button button-gold header-cta" href={localizedPath(booking?availabilityPath:bookingPath,language)}>
-        {hi?(booking?"पूछताछ करें":"बुकिंग करें"):(booking?"Enquire":"Request dates")} <ArrowRight size={15} aria-hidden="true" />
+        {hi?(booking?"बात करें":"बुकिंग करें"):(booking?"Contact us":"Book now")} <ArrowRight size={15} aria-hidden="true" />
       </a>
     </div>
   </header>;

@@ -29,7 +29,12 @@ test("customer booking sends only the date/time range and contact details after 
   assert.match(booking,/fetch\("\/api\/customer\/session"/);
   assert.doesNotMatch(booking,/\/api\/booking\/slots|slotId|type="radio"/);
   assert.match(booking,/if\(!customer\)\{/);
-  assert.match(booking,/JSON\.stringify\(\{startDate,endDate,startTime,endTime,serviceSlug:service,address:/);
+  assert.match(booking,/JSON\.stringify\(\{startDate,endDate:finishDate,startTime,endTime,serviceSlug:service,address:/);
+  assert.match(booking,/duration==="one" \? startDate : endDate/);
+  assert.match(booking,/duration==="multiple"&&<label/);
+  assert.match(booking,/One day","एक दिन/);
+  assert.match(booking,/Multiple days","कई दिन/);
+  assert.match(booking,/Not confirmed yet/);
   for(const field of ["startDate","endDate","startTime","endTime","address","contactPhone","contactEmail"]) {
     assert.ok(booking.includes('name="'+field+'"'));
   }
