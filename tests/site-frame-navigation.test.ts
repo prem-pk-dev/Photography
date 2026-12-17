@@ -23,5 +23,5 @@ test("shared mobile navigation is labeled and closes on route selection or Escap
 });
 test("public navigation routes to real booking, with an enquiry alternative on booking", () => {
   assert.match(chrome,/booking\?availabilityPath:bookingPath/);
-  assert.match(chrome,/"Check dates"/);
+  assert.match(chrome,/"Request dates"/);
 });

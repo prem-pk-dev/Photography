@@ -48,13 +48,13 @@ export function renderSeoHtml(template, pathname, language = "en") {
     ? html.replace(canonicalMatcher, canonical)
     : html.replace("</head>", "    " + canonical + "\n  </head>");
   if (pathname === "/book") {
-    // Paint a stable, usable title before the application bundle and the slot query arrive.
+    // Paint a stable, usable title before the application bundle and the session check arrive.
     html=html.replace('<div id="root"></div>', `<div id="root">
       <div class="site-shell public-shell route-book">
         <header class="site-header studio-header"><a class="brand" href="/"><span class="brand-copy"><strong>GOLDEN <em>FILMS</em></strong><small>PHOTOGRAPHY · FILMS · EDITING</small></span></a></header>
         <main class="section-wrap inner-page">
-          <div class="edition-page-title"><p class="eyebrow"><span></span>THE GOLDEN FILMS BOOKING DESK</p><h1>Request a photography slot</h1><span class="studio-masthead-mark booking-studio-logo" aria-hidden="true"><img src="${bookingStudioLogo}" width="320" height="289" alt="" /></span></div>
-          <p class="booking-intro">Choose a time and send a request. Golden Films confirms it manually. No online payment.</p>
+          <div class="edition-page-title"><p class="eyebrow"><span></span>THE GOLDEN FILMS BOOKING DESK</p><h1>${metadata.language === "hi" ? "बुकिंग का अनुरोध करें" : "Request a booking"}</h1><span class="studio-masthead-mark booking-studio-logo" aria-hidden="true"><img src="${bookingStudioLogo}" width="320" height="289" alt="" /></span></div>
+          <p class="booking-intro">${metadata.language === "hi" ? "तारीख और समय चुनें, संपर्क जानकारी दें और रिक्वेस्ट भेजें। Golden Films की मंज़ूरी के बाद ही बुकिंग पक्की होगी। ऑनलाइन भुगतान नहीं है।" : "Choose your dates and times, enter your contact details, and send a request. Golden Films confirms each booking manually. No online payment."}</p>
           <div class="booking-progress" role="status"><span aria-hidden="true"></span>Opening the booking desk…</div>
           <noscript><p>To use online booking, enable JavaScript. You can also <a href="/contact/">contact Golden Films</a> about a date.</p></noscript>
         </main>

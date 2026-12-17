@@ -410,6 +410,45 @@ async function currentCustomer(request: Request, env: Env): Promise<CustomerSess
   } catch { return null; }
 }
 
+const BOOKING_DATE_REQUEST_TABLE = "booking_date_requests";
+const BOOKING_DATE_REQUEST_COLUMNS = [
+  "id", "customer_id", "service_slug", "start_date", "end_date", "start_time", "end_time", "address", "contact_phone",
+  "contact_email", "customer_note", "admin_note", "status", "created_at", "updated_at", "reviewed_at", "reviewed_by",
+];
+const BOOKING_DATE_SERVICE_SLUGS = new Set(["photography","videography","photo-editing","video-editing"]);
+const BOOKING_CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function missingBookingDateTable(error: unknown): boolean {
+  return error instanceof Error && /no such table:\s+(?:main\.)?booking_date_requests\b/i.test(error.message);
+}
+
+async function listBookingRequests(db: D1Binding, filter: { customerId: string } | { status: string }) {
+  const forCustomer = "customerId" in filter;
+  const bindings = forCustomer ? [filter.customerId] : filter.status ? [filter.status] : [];
+  const where = forCustomer ? " WHERE b.customer_id=?" : filter.status ? " WHERE b.status=?" : "";
+  const accountFields = forCustomer ? "" : ",c.full_name,c.email,c.phone";
+  const accountJoin = forCustomer ? "" : " JOIN customer_accounts c ON c.id=b.customer_id";
+  const common = "SELECT b.id,b.service_slug,b.customer_note,b.admin_note,b.status,b.created_at,b.updated_at,";
+  const slots = common + "s.slot_date,s.starts_at,s.ends_at,'slot' AS request_kind," +
+    "s.slot_date AS start_date,s.slot_date AS end_date,s.starts_at AS start_time,s.ends_at AS end_time," +
+    "NULL AS address,NULL AS contact_phone,NULL AS contact_email" +
+    accountFields + " FROM bookings b JOIN booking_slots s ON s.id=b.slot_id" + accountJoin + where;
+  const ranges = common + "NULL AS slot_date,NULL AS starts_at,NULL AS ends_at,'date_range' AS request_kind," +
+    "b.start_date,b.end_date,b.start_time,b.end_time,b.address,b.contact_phone,b.contact_email" +
+    accountFields + " FROM " + BOOKING_DATE_REQUEST_TABLE + " b" + accountJoin + where;
+  const order = forCustomer
+    ? " ORDER BY created_at DESC,id DESC LIMIT 100"
+    : " ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 200";
+  try {
+    return await db.prepare("SELECT * FROM (" + slots + " UNION ALL " + ranges + ")" + order)
+      .bind(...bindings, ...bindings).all();
+  } catch (error) {
+    if (!missingBookingDateTable(error)) throw error;
+    // Safe staged deployment: legacy requests still work before migration.
+    return await db.prepare("SELECT * FROM (" + slots + ")" + order).bind(...bindings).all();
+  }
+}
+
 async function handleBookingApi(request: Request, env: Env, url: URL): Promise<Response | null> {
   const path = url.pathname;
   const customerPaths = ["/api/customer/register", "/api/customer/login", "/api/customer/session", "/api/customer/logout"];
@@ -518,6 +557,44 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
     if (!customer) return json({ error: "customer_login_required" }, 401);
     if (await authRateLimited(request, env, "booking-create")) return json({ error: "temporarily_unavailable" }, 429);
     const body = await readAdminJson(request);
+    if (body && ("startDate" in body || "endDate" in body || "startTime" in body || "endTime" in body)) {
+      const startDate = cleanText(body.startDate, 11);
+      const endDate = cleanText(body.endDate, 11);
+      const startTime = cleanText(body.startTime, 6);
+      const endTime = cleanText(body.endTime, 6);
+      const address = cleanText(body.address, 501);
+      const contactPhone = cleanText(body.contactPhone, 31);
+      const contactEmail = cleanText(body.contactEmail, 255).toLowerCase();
+      const service = cleanText(body.serviceSlug, 81);
+      const note = cleanText(body.note, 1000);
+      const todayIst = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+      if (body.slotId !== undefined || !startDate || !endDate || !isValidDate(startDate) || !isValidDate(endDate) ||
+          endDate < startDate || startDate < todayIst || !BOOKING_CLOCK_TIME.test(startTime) || !BOOKING_CLOCK_TIME.test(endTime) ||
+          (endDate === startDate && endTime <= startTime) || !BOOKING_DATE_SERVICE_SLUGS.has(service) ||
+          address.length < 5 || address.length > 500 || !/^[+()\d .-]{7,30}$/.test(contactPhone) ||
+          !/^\d{7,15}$/.test(contactPhone.replace(/\D/g, "")) || !isValidEmail(contactEmail)) {
+        return json({ error: "validation_failed" }, 400);
+      }
+      try {
+        const id = crypto.randomUUID();
+        const write = await env.DB.prepare(
+          "INSERT INTO " + BOOKING_DATE_REQUEST_TABLE + " " +
+          "(id,customer_id,service_slug,start_date,end_date,start_time,end_time,address,contact_phone,contact_email,customer_note) " +
+          "VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(id,customer.id,service,startDate,endDate,startTime,endTime,address,contactPhone,contactEmail,note).run();
+        if ((write.meta?.changes ?? 0) !== 1) return json({ error: "booking_create_unavailable" }, 503);
+        return json({
+          ok: true,
+          booking: { id, status: "pending", startDate, endDate, startTime, endTime },
+          message: "Request submitted. Your dates and times are not confirmed until Golden Films approves it.",
+        }, 201);
+      } catch (error) {
+        if (error instanceof Error && /UNIQUE constraint failed: booking_date_requests\.customer_id/.test(error.message)) {
+          return json({ error: "booking_already_requested" }, 409);
+        }
+        return json({ error: missingBookingDateTable(error) ? "booking_date_range_unavailable" : "booking_create_unavailable" }, 503);
+      }
+    }
     const slotId = cleanText(body?.slotId, 80);
     const note = cleanText(body?.note, 1000);
     if (!slotId) return json({ error: "validation_failed" }, 400);
@@ -547,11 +624,7 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
     const customer = await currentCustomer(request, env);
     if (!customer) return json({ error: "customer_login_required" }, 401);
     try {
-      const result = await env.DB.prepare(
-        "SELECT b.id,b.service_slug,b.customer_note,b.admin_note,b.status,b.created_at,b.updated_at," +
-        "s.slot_date,s.starts_at,s.ends_at FROM bookings b JOIN booking_slots s ON s.id=b.slot_id " +
-        "WHERE b.customer_id=? ORDER BY b.created_at DESC LIMIT 100"
-      ).bind(customer.id).all();
+      const result = await listBookingRequests(env.DB, { customerId: customer.id });
       return json({ bookings: result.results ?? [] });
     } catch { return json({ error: "customer_bookings_unavailable" }, 503); }
   }
@@ -565,12 +638,7 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       const allowed = ["pending","confirmed","rejected","cancelled","completed"];
       if (status && !allowed.includes(status)) return json({ error: "invalid_status" }, 400);
       try {
-        const result = await env.DB.prepare(
-          "SELECT b.id,b.service_slug,b.customer_note,b.admin_note,b.status,b.created_at,b.updated_at," +
-          "s.slot_date,s.starts_at,s.ends_at,c.full_name,c.email,c.phone FROM bookings b " +
-          "JOIN booking_slots s ON s.id=b.slot_id JOIN customer_accounts c ON c.id=b.customer_id " +
-          (status ? "WHERE b.status=? " : "") + "ORDER BY CASE b.status WHEN 'pending' THEN 0 ELSE 1 END,b.created_at DESC LIMIT 200"
-        ).bind(...(status ? [status] : [])).all();
+        const result = await listBookingRequests(env.DB, { status });
         return json({ bookings: result.results ?? [] });
       } catch { return json({ error: "admin_bookings_unavailable" }, 503); }
     }
@@ -581,12 +649,21 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       const note = cleanText(body?.adminNote, 1000);
       if (!id || !["confirmed","rejected","cancelled","completed"].includes(status)) return json({ error: "validation_failed" }, 400);
       try {
-        const existing = await env.DB.prepare("SELECT status FROM bookings WHERE id=?").bind(id).first<{ status: string }>();
+        let table = "bookings";
+        let existing = await env.DB.prepare("SELECT status FROM bookings WHERE id=?").bind(id).first<{ status: string }>();
+        if (!existing) {
+          table = BOOKING_DATE_REQUEST_TABLE;
+          try {
+            existing = await env.DB.prepare("SELECT status FROM " + table + " WHERE id=?").bind(id).first<{ status: string }>();
+          } catch (error) {
+            if (!missingBookingDateTable(error)) throw error;
+          }
+        }
         if (!existing) return json({ error: "booking_not_found" }, 404);
         const requiredStatus = status === "confirmed" || status === "rejected" ? "pending" : "confirmed";
         if (existing.status !== requiredStatus) return json({ error: status === "confirmed" ? "booking_not_pending" : "booking_state_conflict" }, 409);
         const update = await env.DB.prepare(
-          "UPDATE bookings SET status=?,admin_note=?,updated_at=datetime('now'),reviewed_at=datetime('now'),reviewed_by=? WHERE id=? AND status=?"
+          "UPDATE " + table + " SET status=?,admin_note=?,updated_at=datetime('now'),reviewed_at=datetime('now'),reviewed_by=? WHERE id=? AND status=?"
         ).bind(status,note,admin.id,id,requiredStatus).run();
         if ((update.meta?.changes ?? 0) !== 1) return json({ error: "booking_state_conflict" }, 409);
         await env.DB.prepare("INSERT INTO audit_logs (id,admin_user_id,action,target_type,target_id) VALUES (?,?,?,?,?)")
@@ -1215,12 +1292,18 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         const actual = new Set((info.results ?? []).map((column) => column.name));
         if (!expected.every((column) => actual.has(column))) customerBookingReady = false;
       }
+      const dateRequestInfo = await env.DB.prepare("PRAGMA table_info(" + BOOKING_DATE_REQUEST_TABLE + ")").all<{ name: string }>();
+      const dateRequestColumns = new Set((dateRequestInfo.results ?? []).map(column => column.name));
+      const bookingDateRangeReady = customerBookingReady && BOOKING_DATE_REQUEST_COLUMNS.every(column => dateRequestColumns.has(column));
       return json({
         status: "ok",
         readiness: "ready",
         schema: "legacy-compatible",
-        capabilities: { customerBooking: customerBookingReady },
-        disabledFeatures: customerBookingReady ? [] : ["customer_booking"],
+        capabilities: { customerBooking: customerBookingReady, bookingDateRange: bookingDateRangeReady },
+        disabledFeatures: [
+          ...(customerBookingReady ? [] : ["customer_booking"]),
+          ...(bookingDateRangeReady ? [] : ["booking_date_range"]),
+        ],
       });
     } catch {
       return json({ error: "database_schema_incompatible" }, 503);

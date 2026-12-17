@@ -307,7 +307,7 @@ img { display: block; max-width: 100%; }
 .booking-card,.asset-upload-card { padding:clamp(18px,3vw,32px); border-radius:16px; border:1px solid var(--line); background:linear-gradient(145deg,#1a1713,#111417 52%); min-width:0; }
 .booking-card h2 { margin: 5px 0 18px; font-family:var(--serif); font-size:clamp(25px,3vw,38px); font-weight:500; }
 .booking-card .enquiry-form { margin-top:18px; }
-.booking-filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.booking-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .booking-filters label { display:grid; gap:7px; font-size:13px; min-width:0; }
 .booking-filters input,.booking-filters select { background:#0f1113; border:1px solid #59534a; color:var(--text); min-height:44px; min-width:0; width:100%; padding:8px; border-radius:7px; color-scheme:dark; }
 .booking-slot-list { padding:0; border:0; margin:18px 0 0; }
