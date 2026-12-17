@@ -1934,7 +1934,7 @@ function CustomerBookingPage() {
         </>:<><div className="booking-account-heading"><h2 id="account-heading">{customer.full_name}</h2><button type="button" className="button button-outline" disabled={busy} onClick={logout}>{t("Sign out","साइन आउट")}</button></div>
           <p className="section-subtitle">{t("Signed in. You can edit the phone and email for this event before submitting.","साइन इन है। भेजने से पहले इस इवेंट का मोबाइल नंबर और ईमेल बदल सकते हैं।")}</p>
         </>}
-        {accountNotice&&<p className="form-notice" role="status">{accountNotice}</p>}
+        {accountNotice&&<p className="form-notice" role="status" style={{marginTop:12,borderRadius:10}}>{accountNotice}</p>}
       </section>
     </div>
     {customer&&<section className="page-section" aria-labelledby="booking-history-heading"><p className="eyebrow">03 · {t("YOUR REQUESTS","आपके अनुरोध")}</p>
