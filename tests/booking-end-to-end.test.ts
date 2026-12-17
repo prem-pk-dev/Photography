@@ -128,6 +128,24 @@ assert.equal((await sendRange(range,409)).data.error,'booking_already_requested'
 const overlapping=(await sendRange({...range,endDate:range.startDate,endTime:'14:00'},201,accounts[1].cookie)).data.booking;
 const crossMidnight=(await sendRange({...range,startTime:'22:00',endTime:'08:00'},201)).data.booking;
 assert.equal(crossMidnight.endTime,'08:00');
+assert.equal((await request('/api/ready',200)).data.capabilities.bookingServiceOptions,false);
+assert.equal((await sendRange({...range,serviceSlug:'pre-wedding'},503,user,'192.0.2.222')).data.error,'booking_service_unavailable');
+const oldRequests = db.prepare('SELECT id,service_slug,status FROM booking_date_requests ORDER BY id').all();
+db.exec(readFileSync('migrations/0011_booking_service_options.sql','utf8'));
+assert.deepEqual(db.prepare('SELECT id,service_slug,status FROM booking_date_requests ORDER BY id').all(),oldRequests);
+assert.equal((await request('/api/ready',200)).data.capabilities.bookingServiceOptions,true);
+const pre=(await sendRange({...range,serviceSlug:'pre-wedding'},201,user,'192.0.2.223')).data.booking;
+const portrait=(await sendRange({...range,serviceSlug:'portrait'},201,user,'192.0.2.223')).data.booking;
+assert.equal((await sendRange({...range,serviceSlug:'portrait'},409,user,'192.0.2.223')).data.error,'booking_already_requested');
+assert.deepEqual(db.prepare('SELECT service_slug,service_option FROM booking_date_requests WHERE id=?').get(pre.id),
+  db.prepare("SELECT 'photography' AS service_slug,'pre-wedding' AS service_option").get());
+for (const [path,cookie] of [['/api/admin/bookings?status=pending',auth],['/api/customer/bookings',user]]) {
+  const rows=(await request(path,200,{cookie})).data.bookings;
+  assert.equal(rows.find(x=>x.id===pre.id)?.service_slug,'pre-wedding');
+  assert.equal(rows.find(x=>x.id===portrait.id)?.service_slug,'portrait');
+  assert.equal(rows.find(x=>x.id===dateRequest.id)?.service_slug,'photography');
+}
+
 const pending=(await request('/api/admin/bookings?status=pending',200,{cookie:auth})).data.bookings;
 assert.ok(pending.some(x=>x.id===overlapping.id&&x.start_date===x.end_date));
 const adminRange=pending.find(x=>x.id===dateRequest.id);

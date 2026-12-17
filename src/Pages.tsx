@@ -1,3 +1,4 @@
+import { baseBookingServices as bookingServices, specificBookingServices } from "./bookingServices";
 import {useSiteLanguage} from "./SiteLanguage";
 import {PhotoTrigger} from "./PhotoViewer";
 import { MediaLibraryPicker, invalidateMediaLibrary } from "./MediaLibraryPicker";
@@ -1732,12 +1733,8 @@ type CustomerBooking = {
   start_time?: string | null; end_time?: string | null;
   address?: string | null; contact_phone?: string | null; contact_email?: string | null;
 };
-const bookingServices = [
-  ["photography","Photography","फोटोग्राफी"],["videography","Videography","वीडियोग्राफी"],["photo-editing","Photo editing","फोटो एडिटिंग"],["video-editing","Video editing","वीडियो एडिटिंग"]
-] as const;
-
 function bookingServiceLabel(slug: string, language: "en" | "hi") {
-  return bookingServices.find(([service]) => service === slug)?.[language === "hi" ? 2 : 1] ?? slug;
+  return [...bookingServices, ...specificBookingServices].find(([service]) => service === slug)?.[language === "hi" ? 2 : 1] ?? slug;
 }
 
 function bookingDateLabel(booking: CustomerBooking, language: "en" | "hi") {
@@ -1762,6 +1759,7 @@ function CustomerBookingPage() {
   const [phone,setPhone] = useState("");
   const [password,setPassword] = useState("");
   const [service,setService] = useState("photography");
+  const [expandedServices,setExpandedServices] = useState(false);
   const [duration,setDuration] = useState<"one"|"multiple">("one");
   const [requestSent,setRequestSent] = useState(false);
   const [startDate,setStartDate] = useState("");
@@ -1813,7 +1811,7 @@ function CustomerBookingPage() {
     setBookingState("loading");
     fetch("/api/ready",{cache:"no-store",signal:controller.signal})
       .then(async r=>r.ok?await r.json():null)
-      .then(d=>{if(!controller.signal.aborted)setBookingState(d?.capabilities?.bookingDateRange===true?"ready":"unavailable");})
+      .then(d=>{if(!controller.signal.aborted){setBookingState(d?.capabilities?.bookingDateRange===true?"ready":"unavailable");setExpandedServices(d?.capabilities?.bookingServiceOptions===true);}})
       .catch(()=>{if(!controller.signal.aborted)setBookingState("unavailable");})
       .finally(()=>window.clearTimeout(timeout));
     return ()=>{window.clearTimeout(timeout);controller.abort();};
@@ -1881,7 +1879,13 @@ function CustomerBookingPage() {
       <section className="service-card booking-card" aria-labelledby="booking-details-heading">
         <p className="eyebrow">01 · {t("Date, time and contact","तारीख, समय और संपर्क")}</p><h2 id="booking-details-heading">{t("When and where?","कार्यक्रम कब और कहाँ है?")}</h2>
         <form className="enquiry-form" onSubmit={requestDates}>
-          <label>{t("Service","सेवा")}<select name="serviceSlug" disabled={busy} value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</select></label>
+          <label>{t("Service","सेवा")}<select name="serviceSlug" disabled={busy} value={service} onChange={e=>setService(e.target.value)}>{expandedServices?<>
+            {bookingServices.slice(0,2).map(([id,en,local])=><optgroup key={id} label={t(en,local)}>
+              <option value={id}>{t(en+" (general)",local+" (सामान्य)")}</option>
+              {specificBookingServices.filter(([, , ,parent])=>parent===id).map(([slug,title,titleHi])=><option key={slug} value={slug}>{t(title,titleHi)}</option>)}
+            </optgroup>)}
+            <optgroup label={t("Editing","एडिटिंग")}>{bookingServices.slice(2).map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</optgroup>
+          </>:bookingServices.map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</select></label>
           <fieldset style={{minInlineSize:0,margin:0,padding:0,border:0}}>
             <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{t("How many days?","कितने दिन?")}</legend>
             <div className="filter-row" style={{margin:0}}>

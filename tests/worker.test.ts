@@ -60,7 +60,7 @@ test("readiness endpoint accepts the required legacy-compatible schema", async (
     status: "ok",
     readiness: "ready",
     schema: "legacy-compatible",
-    capabilities: { customerBooking: true, bookingDateRange: false },
+    capabilities: { customerBooking: true, bookingDateRange: false, bookingServiceOptions: false },
     disabledFeatures: ["booking_date_range"],
   });
 });
@@ -102,7 +102,7 @@ test("readiness stays OK for core APIs while customer booking remains explicitly
     status: "ok",
     readiness: "ready",
     schema: "legacy-compatible",
-    capabilities: { customerBooking: false, bookingDateRange: false },
+    capabilities: { customerBooking: false, bookingDateRange: false, bookingServiceOptions: false },
     disabledFeatures: ["customer_booking", "booking_date_range"],
   });
 });

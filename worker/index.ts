@@ -1,3 +1,4 @@
+import { findBookingService } from "../src/bookingServices.ts";
 import { listReusableMedia, reusableSavedMedia } from "./media-library.ts";
 import { CUSTOMER_PASSWORD_MIN_LENGTH } from "../src/customerPasswordPolicy.ts";
 import { assetSlots, type AssetReplacement } from "../src/assetSlots.ts";
@@ -416,7 +417,6 @@ const BOOKING_DATE_REQUEST_COLUMNS = [
   "id", "customer_id", "service_slug", "start_date", "end_date", "start_time", "end_time", "address", "contact_phone",
   "contact_email", "customer_note", "admin_note", "status", "created_at", "updated_at", "reviewed_at", "reviewed_by",
 ];
-const BOOKING_DATE_SERVICE_SLUGS = new Set(["photography","videography","photo-editing","video-editing"]);
 const BOOKING_CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function missingBookingDateTable(error: unknown): boolean {
@@ -429,12 +429,15 @@ async function listBookingRequests(db: D1Binding, filter: { customerId: string }
   const where = forCustomer ? " WHERE b.customer_id=?" : filter.status ? " WHERE b.status=?" : "";
   const accountFields = forCustomer ? "" : ",c.full_name,c.email,c.phone";
   const accountJoin = forCustomer ? "" : " JOIN customer_accounts c ON c.id=b.customer_id";
-  const common = "SELECT b.id,b.service_slug,b.customer_note,b.admin_note,b.status,b.created_at,b.updated_at,";
-  const slots = common + "s.slot_date,s.starts_at,s.ends_at,'slot' AS request_kind," +
+  const common = ",b.customer_note,b.admin_note,b.status,b.created_at,b.updated_at,";
+  const slots = "SELECT b.id,b.service_slug" + common + "s.slot_date,s.starts_at,s.ends_at,'slot' AS request_kind," +
     "s.slot_date AS start_date,s.slot_date AS end_date,s.starts_at AS start_time,s.ends_at AS end_time," +
     "NULL AS address,NULL AS contact_phone,NULL AS contact_email" +
     accountFields + " FROM bookings b JOIN booking_slots s ON s.id=b.slot_id" + accountJoin + where;
-  const ranges = common + "NULL AS slot_date,NULL AS starts_at,NULL AS ends_at,'date_range' AS request_kind," +
+  const info = await db.prepare("PRAGMA table_info(" + BOOKING_DATE_REQUEST_TABLE + ")").all<{ name: string }>();
+  const hasOptions = (info.results ?? []).some(column => column.name === "service_option");
+  const rangeService = hasOptions ? "COALESCE(b.service_option,b.service_slug) AS service_slug" : "b.service_slug";
+  const ranges = "SELECT b.id," + rangeService + common + "NULL AS slot_date,NULL AS starts_at,NULL AS ends_at,'date_range' AS request_kind," +
     "b.start_date,b.end_date,b.start_time,b.end_time,b.address,b.contact_phone,b.contact_email" +
     accountFields + " FROM " + BOOKING_DATE_REQUEST_TABLE + " b" + accountJoin + where;
   const order = forCustomer
@@ -566,23 +569,25 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       const address = cleanText(body.address, 501);
       const contactPhone = cleanText(body.contactPhone, 31);
       const contactEmail = cleanText(body.contactEmail, 255).toLowerCase();
-      const service = cleanText(body.serviceSlug, 81);
+      const service = findBookingService(cleanText(body.serviceSlug, 81));
       const note = cleanText(body.note, 1000);
       const todayIst = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
       if (body.slotId !== undefined || !startDate || !endDate || !isValidDate(startDate) || !isValidDate(endDate) ||
           endDate < startDate || startDate < todayIst || !BOOKING_CLOCK_TIME.test(startTime) || !BOOKING_CLOCK_TIME.test(endTime) ||
-          (endDate === startDate && endTime <= startTime) || !BOOKING_DATE_SERVICE_SLUGS.has(service) ||
+          (endDate === startDate && endTime <= startTime) || !service ||
           address.length < 5 || address.length > 500 || !/^[+()\d .-]{7,30}$/.test(contactPhone) ||
           !/^\d{7,15}$/.test(contactPhone.replace(/\D/g, "")) || !isValidEmail(contactEmail)) {
         return json({ error: "validation_failed" }, 400);
       }
       try {
         const id = crypto.randomUUID();
+        const fields = "id,customer_id,service_slug,start_date,end_date,start_time,end_time,address,contact_phone,contact_email,customer_note";
+        const placeholders = "?,?,?,?,?,?,?,?,?,?,?";
         const write = await env.DB.prepare(
-          "INSERT INTO " + BOOKING_DATE_REQUEST_TABLE + " " +
-          "(id,customer_id,service_slug,start_date,end_date,start_time,end_time,address,contact_phone,contact_email,customer_note) " +
-          "VALUES (?,?,?,?,?,?,?,?,?,?,?)"
-        ).bind(id,customer.id,service,startDate,endDate,startTime,endTime,address,contactPhone,contactEmail,note).run();
+          "INSERT INTO " + BOOKING_DATE_REQUEST_TABLE + " (" + fields + (service.option ? ",service_option" : "") + ") " +
+          "VALUES (" + placeholders + (service.option ? ",?" : "") + ")"
+        ).bind(id,customer.id,service.parent,startDate,endDate,startTime,endTime,address,contactPhone,contactEmail,note,
+          ...(service.option ? [service.option] : [])).run();
         if ((write.meta?.changes ?? 0) !== 1) return json({ error: "booking_create_unavailable" }, 503);
         return json({
           ok: true,
@@ -590,10 +595,12 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
           message: "Request submitted. Your dates and times are not confirmed until Golden Films approves it.",
         }, 201);
       } catch (error) {
-        if (error instanceof Error && /UNIQUE constraint failed: booking_date_requests\.customer_id/.test(error.message)) {
+        if (error instanceof Error && /UNIQUE constraint failed: (?:booking_date_requests\.customer_id|index ['"]idx_booking_date_requests_active_service['"])/.test(error.message)) {
           return json({ error: "booking_already_requested" }, 409);
         }
-        return json({ error: missingBookingDateTable(error) ? "booking_date_range_unavailable" : "booking_create_unavailable" }, 503);
+        const missingOption = error instanceof Error && /no column named service_option|no such column: service_option/i.test(error.message);
+        return json({ error: missingBookingDateTable(error) ? "booking_date_range_unavailable"
+          : missingOption ? "booking_service_unavailable" : "booking_create_unavailable" }, 503);
       }
     }
     const slotId = cleanText(body?.slotId, 80);
@@ -1296,11 +1303,12 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       const dateRequestInfo = await env.DB.prepare("PRAGMA table_info(" + BOOKING_DATE_REQUEST_TABLE + ")").all<{ name: string }>();
       const dateRequestColumns = new Set((dateRequestInfo.results ?? []).map(column => column.name));
       const bookingDateRangeReady = customerBookingReady && BOOKING_DATE_REQUEST_COLUMNS.every(column => dateRequestColumns.has(column));
+      const bookingServiceOptions = bookingDateRangeReady && dateRequestColumns.has("service_option");
       return json({
         status: "ok",
         readiness: "ready",
         schema: "legacy-compatible",
-        capabilities: { customerBooking: customerBookingReady, bookingDateRange: bookingDateRangeReady },
+        capabilities: { customerBooking: customerBookingReady, bookingDateRange: bookingDateRangeReady, bookingServiceOptions },
         disabledFeatures: [
           ...(customerBookingReady ? [] : ["customer_booking"]),
           ...(bookingDateRangeReady ? [] : ["booking_date_range"]),
