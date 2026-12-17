@@ -1748,6 +1748,8 @@ function bookingDateLabel(booking: CustomerBooking, language: "en" | "hi") {
 
 type BookingCustomer = { full_name: string; email: string; phone?: string };
 
+const customerBookingNoticeStyle = {marginTop:12,borderRadius:10};
+
 function CustomerBookingPage() {
   const language = useSiteLanguage(), hi = language === "hi";
   const t = (en: string, hindi: string) => hi ? hindi : en;
@@ -1915,8 +1917,8 @@ function CustomerBookingPage() {
         </form>
         {bookingState==="loading"&&<div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking booking service…","बुकिंग सेवा जाँची जा रही है…")}</div>}
         {bookingState==="unavailable"&&<div className="booking-empty" role="status"><p>{unavailableCopy.description}</p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Contact Golden Films","Golden Films से संपर्क करें")} <ArrowRight size={15}/></a><button type="button" className="button button-outline" onClick={()=>setReadinessVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
-        {requestSent&&<p className="form-notice" role="status"><strong>{t("Request sent","रिक्वेस्ट भेज दी गई")}</strong><br/>{t("Not confirmed yet. Check Booking status for our reply.","बुकिंग अभी पक्की नहीं है। जवाब नीचे बुकिंग की स्थिति में देखें।")}</p>}
-        {bookingNotice&&<p className="form-notice" role="status">{bookingNotice}</p>}
+        {requestSent&&<p className="form-notice" role="status" style={customerBookingNoticeStyle}><strong>{t("Request sent","रिक्वेस्ट भेज दी गई")}</strong><br/>{t("Not confirmed yet. Check Booking status for our reply.","बुकिंग अभी पक्की नहीं है। जवाब नीचे बुकिंग की स्थिति में देखें।")}</p>}
+        {bookingNotice&&<p className="form-notice" role="status" style={customerBookingNoticeStyle}>{bookingNotice}</p>}
       </section>
       <section className="service-card booking-card" id="booking-account" aria-labelledby="account-heading">
         <p className="eyebrow">02 · {t("Your account","आपका खाता")}</p>
@@ -1934,7 +1936,7 @@ function CustomerBookingPage() {
         </>:<><div className="booking-account-heading"><h2 id="account-heading">{customer.full_name}</h2><button type="button" className="button button-outline" disabled={busy} onClick={logout}>{t("Sign out","साइन आउट")}</button></div>
           <p className="section-subtitle">{t("Signed in. You can edit the phone and email for this event before submitting.","साइन इन है। भेजने से पहले इस इवेंट का मोबाइल नंबर और ईमेल बदल सकते हैं।")}</p>
         </>}
-        {accountNotice&&<p className="form-notice" role="status" style={{marginTop:12,borderRadius:10}}>{accountNotice}</p>}
+        {accountNotice&&<p className="form-notice" role="status" style={customerBookingNoticeStyle}>{accountNotice}</p>}
       </section>
     </div>
     {customer&&<section className="page-section" aria-labelledby="booking-history-heading"><p className="eyebrow">03 · {t("YOUR REQUESTS","आपके अनुरोध")}</p>
