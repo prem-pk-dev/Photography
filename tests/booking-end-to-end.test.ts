@@ -34,7 +34,15 @@ await setStatus('blocked',200);
 assert.equal((await request(list,200)).data.slots.some(s=>s.id===slot),false);
 await setStatus('available',200);
 await request('/api/customer/register',400,{body:{email:'customer-rehearsal@example.test',password:pw,fullName:'Synthetic Customer',phone:'---- ----'}});
-const user=(await request('/api/customer/register',201,{body:{email:'customer-rehearsal@example.test',password:pw,fullName:'Synthetic Customer',phone:'0000000000'}})).cookie;
+const customerEmail='customer-rehearsal@example.test';
+const profile={email:customerEmail,fullName:'Synthetic Customer',phone:'0000000000'};
+await request('/api/customer/register',400,{body:{...profile,password:'Pipal42'}});
+const shortPassword='Pipal427';
+const signup=(await request('/api/customer/register',201,{body:{...profile,password:shortPassword}})).cookie;
+assert.ok(signup?.startsWith('__Host-gf_customer='));
+await request('/api/customer/logout',200,{cookie:signup,body:{}});
+await request('/api/customer/login',401,{body:{email:customerEmail,password:'Pipal428'}});
+const user=(await request('/api/customer/login',200,{body:{email:customerEmail,password:shortPassword}})).cookie;
 assert.ok(user?.startsWith('__Host-gf_customer='));
 const booking=(await request('/api/bookings',201,{cookie:user,body:{slotId:slot,note:'Synthetic request; this is not a real booking.'}})).data.booking;
 assert.equal(booking.status,'pending');
@@ -59,6 +67,7 @@ db.prepare('UPDATE booking_slots SET capacity=4 WHERE id=?').run(newSlot);
 const accounts=await Promise.all(Array.from({length:5},(_,i)=>request('/api/customer/register',201,{body:{
   fullName:'Synthetic Customer '+i,email:'capacity-'+i+'@example.test',phone:'0000000000',password:pw
 }})));
+assert.ok((await request('/api/customer/login',200,{body:{email:'capacity-0@example.test',password:pw}})).cookie?.startsWith('__Host-gf_customer='));
 const ask=(cookie,status)=>request('/api/bookings',status,{cookie,body:{slotId:newSlot}});
 const first=await ask(accounts[0].cookie,201);
 assert.equal((await ask(accounts[0].cookie,409)).data.error,'slot_already_requested');

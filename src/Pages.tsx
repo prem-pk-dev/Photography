@@ -12,6 +12,7 @@ import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Cla
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
+import { CUSTOMER_PASSWORD_MIN_LENGTH } from "./customerPasswordPolicy";
 import { bookingPath, bookingDateTimeRangeLabel, bookingRangeLabel, bookingStatus, slotDateLabel, slotTimeLabel, studioDate } from "./bookingUi";
 import { Showreel } from "./Showreel";
 import { ServiceMotif } from "./ServiceMotif";
@@ -1923,7 +1924,7 @@ function CustomerBookingPage() {
           <form className="enquiry-form" onSubmit={auth}>
             {mode==="register"&&<><label>{t("Full name","पूरा नाम")}<input required minLength={2} maxLength={100} autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>{t("Phone","फोन")}<input required type="tel" autoComplete="tel" maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
             <label>{t("Account email","खाते का ईमेल")}<input ref={accountEmailRef} required type="email" autoComplete="username" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
-            <label>{t("Password","पासवर्ड")}<input required type="password" autoComplete={mode==="register"?"new-password":"current-password"} minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/>{mode==="register"&&<small>{t("At least 12 characters.","कम से कम 12 अक्षर।")}</small>}</label>
+            <label>{t("Password","पासवर्ड")}<input required type="password" autoComplete={mode==="register"?"new-password":"current-password"} minLength={CUSTOMER_PASSWORD_MIN_LENGTH} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/>{mode==="register"&&<small>{t(`Use at least ${CUSTOMER_PASSWORD_MIN_LENGTH} characters. No special symbol needed.`,`कम से कम ${CUSTOMER_PASSWORD_MIN_LENGTH} अक्षर या अंक रखें। स्पेशल कैरेक्टर ज़रूरी नहीं।`)}</small>}</label>
             <button className="button button-gold" disabled={busy}>{busy?t("Please wait…","कृपया रुकें…"):mode==="register"?t("Create account","नया खाता बनाएँ"):t("Sign in","लॉगिन करें")}</button>
           </form>
         </>:<><div className="booking-account-heading"><h2 id="account-heading">{customer.full_name}</h2><button type="button" className="button button-outline" disabled={busy} onClick={logout}>{t("Sign out","साइन आउट")}</button></div>
