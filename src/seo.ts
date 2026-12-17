@@ -49,8 +49,8 @@ const pageCopy: Record<string, { en: [string, string]; hi: [string, string] }> =
     hi: ["एडमिन सेटअप — Golden Films", "निजी स्टूडियो सेटअप की जानकारी।"]
   },
   "/book": {
-    en: ["Photography Booking — Golden Films", "View availability and request a photography slot. Golden Films confirms requests manually. No online payment."],
-    hi: ["फोटोग्राफी बुकिंग — Golden Films", "उपलब्धता देखें और फोटोग्राफी स्लॉट का अनुरोध करें। Golden Films पुष्टि करेगा। कोई ऑनलाइन पेमेंट नहीं।"]
+    en: ["Photography Booking — Golden Films", "Send a booking request for your event dates and times. Golden Films confirms requests manually. No online payment."],
+    hi: ["फोटोग्राफी बुकिंग — Golden Films", "अपने इवेंट की तारीखों और समय का बुकिंग अनुरोध भेजें। Golden Films पुष्टि करेगा। कोई ऑनलाइन पेमेंट नहीं।"]
   }
 };
 
@@ -59,12 +59,12 @@ export function getBookingUnavailableCopy(language: SiteLanguage): { eyebrow: st
     ? {
         eyebrow: "ग्राहक बुकिंग",
         title: "ऑनलाइन बुकिंग फिलहाल उपलब्ध नहीं",
-        description: "बुकिंग सेवा तैयार होने तक ऑनलाइन बुकिंग अस्थायी रूप से उपलब्ध नहीं है। कोई खाता या बुकिंग अनुरोध सबमिट नहीं किया गया है। उपलब्धता जानने के लिए कृपया सीधे Golden Films से संपर्क करें।"
+        description: "ऑनलाइन बुकिंग अनुरोध फिलहाल उपलब्ध नहीं हैं। अपनी तारीखों के बारे में सीधे Golden Films से बात करें।"
       }
     : {
         eyebrow: "CUSTOMER BOOKING",
         title: "Booking temporarily unavailable",
-        description: "Online booking is temporarily unavailable while the booking service is being prepared. No account or booking request has been submitted. Please contact Golden Films directly to discuss availability."
+        description: "Online booking requests are temporarily unavailable. Contact Golden Films directly about your dates."
       };
 }
 

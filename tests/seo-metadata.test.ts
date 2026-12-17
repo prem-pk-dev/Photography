@@ -43,12 +43,12 @@ test("booking unavailable page copy is localized in English and Hindi", async ()
   const { getBookingUnavailableCopy } = await import("../src/seo.ts");
   const english = getBookingUnavailableCopy("en");
   assert.equal(english.title, "Booking temporarily unavailable");
-  assert.match(english.description, /Online booking is temporarily unavailable/);
+  assert.match(english.description, /Online booking requests are temporarily unavailable/);
   const hindi = getBookingUnavailableCopy("hi");
   assert.equal(hindi.eyebrow, "ग्राहक बुकिंग");
   assert.equal(hindi.title, "ऑनलाइन बुकिंग फिलहाल उपलब्ध नहीं");
-  assert.match(hindi.description, /बुकिंग सेवा तैयार होने तक ऑनलाइन बुकिंग/);
-  assert.match(hindi.description, /कोई खाता या बुकिंग अनुरोध सबमिट नहीं किया गया है/);
+  assert.match(hindi.description, /ऑनलाइन बुकिंग अनुरोध फिलहाल उपलब्ध नहीं हैं/);
+  assert.match(hindi.description, /सीधे Golden Films से बात करें/);
 });
 
 test("known Admin pages have real browser titles but stay private", () => {

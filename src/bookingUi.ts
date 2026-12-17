@@ -16,11 +16,26 @@ export function slotDateLabel(date: string, language: Language): string {
   }).format(new Date(date + "T00:00:00Z"));
 }
 
-export function slotTimeLabel(start: string, end: string, language: Language): string {
+export function bookingRangeLabel(start: string, end: string, language: Language): string {
+  const first = slotDateLabel(start, language);
+  return start === end ? first : `${first} – ${slotDateLabel(end, language)}`;
+}
+
+function bookingClockLabel(time: string, language: Language): string {
   const formatter = new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", {
     hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC",
   });
-  return `${formatter.format(new Date("2000-01-01T" + start + ":00Z"))} – ${formatter.format(new Date("2000-01-01T" + end + ":00Z"))} IST`;
+  return formatter.format(new Date("2000-01-01T" + time + ":00Z"));
+}
+
+export function slotTimeLabel(start: string, end: string, language: Language): string {
+  return `${bookingClockLabel(start, language)} – ${bookingClockLabel(end, language)} IST`;
+}
+
+export function bookingDateTimeRangeLabel(startDate: string, startTime: string, endDate: string, endTime: string, language: Language): string {
+  const first = slotDateLabel(startDate, language);
+  if (startDate === endDate) return `${first} · ${slotTimeLabel(startTime, endTime, language)}`;
+  return `${first} · ${bookingClockLabel(startTime, language)} – ${slotDateLabel(endDate, language)} · ${bookingClockLabel(endTime, language)} IST`;
 }
 
 export const bookingStatus: Record<string, [string,string]> = {

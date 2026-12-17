@@ -13,8 +13,8 @@ for (const name of readdirSync('migrations').filter(name => /^000[1-6]_.*\.sql$/
 db.exec('PRAGMA foreign_keys=ON');
 const DB={prepare(sql){let params=[];const stmt=db.prepare(sql);return {bind(...x){params=x;return this},async first(){return stmt.get(...params)??null},async all(){return {success:true,results:stmt.all(...params)}},async run(){return {success:true,meta:{changes:Number(stmt.run(...params).changes)}}}}},async batch(){throw Error('not used during rehearsal')}};
 const origin='https://golden-films-rehearsal.example.test';
-async function request(path,status,{body,cookie}={}){
- const r=await worker.fetch(new Request(origin+path,{method:body?'POST':'GET',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.146',...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB});
+async function request(path,status,{body,cookie,ip='192.0.2.146'}={}){
+ const r=await worker.fetch(new Request(origin+path,{method:body?'POST':'GET',headers:{origin,'content-type':'application/json','cf-connecting-ip':ip,...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB});
  const data=await r.json();
  if (status) assert.equal(r.status,status,path+' returned '+r.status+' with '+(data.error??''));return {status:r.status,data,cookie:r.headers.get('set-cookie')?.split(';')[0]};
 }
@@ -74,6 +74,85 @@ assert.equal((await request(list,200)).data.slots.some(s=>s.id===newSlot),true);
 await ask(accounts[parallel.findIndex(r=>r.status===409)+1].cookie,201);
 assert.equal((await request(list,200)).data.slots.some(s=>s.id===newSlot),false);
 assert.deepEqual(db.prepare('SELECT * FROM bookings WHERE id=?').get(booking.id),oldBooking);
+// Rehearse the additive date-request migration (existing legacy booking/slot rows unchanged).
+const bookingsBeforeDateMigration = db.prepare('SELECT * FROM bookings ORDER BY id').all();
+const slotsBeforeDateMigration = db.prepare('SELECT * FROM booking_slots ORDER BY id').all();
+const range = {
+  startDate:'2099-03-02',endDate:'2099-03-05',startTime:'10:00',endTime:'22:00',serviceSlug:'photography',
+  address:'Studio test venue, Jaipur',contactPhone:'+91 98765 43210',contactEmail:'Event@Example.test',
+  note:'Synthetic request; no live booking.',
+};
+const sendRange=(body,status,cookie=user,ip='192.0.2.180')=>request('/api/bookings',status,{body,cookie,ip});
+assert.equal((await request('/api/ready',200)).data.capabilities.bookingDateRange,false);
+assert.equal((await sendRange(range,503)).data.error,'booking_date_range_unavailable');
+assert.equal((await request('/api/admin/bookings?status=confirmed',200,{cookie:auth})).data.bookings.find(x=>x.id===booking.id)?.request_kind,'slot');
+db.exec(readFileSync('migrations/0010_booking_date_requests.sql','utf8'));
+assert.equal((await request('/api/ready',200)).data.capabilities.bookingDateRange,true);
+assert.deepEqual(db.prepare('SELECT * FROM bookings ORDER BY id').all(),bookingsBeforeDateMigration);
+assert.deepEqual(db.prepare('SELECT * FROM booking_slots ORDER BY id').all(),slotsBeforeDateMigration);
+await request('/api/bookings',401,{body:range});
+await request('/api/admin/bookings',401);
+for (const [i,extra] of [
+  {startDate:'2099-02-30'},
+  {startDate:'2000-01-01'},
+  {endDate:'2099-03-01'},
+  {endDate:''},
+  {startTime:''},
+  {startTime:'24:00'},
+  {endTime:'9:30'},
+  {endTime:'12:61'},
+  {endDate:range.startDate,endTime:'08:00'},
+  {endDate:range.startDate,endTime:range.startTime},
+  {address:' '},
+  {contactEmail:'wrong-email'},
+  {contactPhone:'000'},
+  {serviceSlug:'unknown'},
+  {slotId:slot},
+].entries()) await sendRange({...range,...extra},400,user,'192.0.2.'+(190+i));
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM booking_date_requests').get()?.n,0);
+const dateRequest=(await sendRange(range,201)).data.booking;
+assert.deepEqual(dateRequest,{
+  id:dateRequest.id,status:'pending',startDate:range.startDate,endDate:range.endDate,startTime:range.startTime,endTime:range.endTime,
+});
+assert.equal((await sendRange(range,409)).data.error,'booking_already_requested');
+// Same-day requests and overlapping ranges are legitimate.
+const overlapping=(await sendRange({...range,endDate:range.startDate,endTime:'14:00'},201,accounts[1].cookie)).data.booking;
+const crossMidnight=(await sendRange({...range,startTime:'22:00',endTime:'08:00'},201)).data.booking;
+assert.equal(crossMidnight.endTime,'08:00');
+const pending=(await request('/api/admin/bookings?status=pending',200,{cookie:auth})).data.bookings;
+assert.ok(pending.some(x=>x.id===overlapping.id&&x.start_date===x.end_date));
+const adminRange=pending.find(x=>x.id===dateRequest.id);
+assert.equal(adminRange.request_kind,'date_range');
+assert.equal(adminRange.start_date,range.startDate);
+assert.equal(adminRange.end_date,range.endDate);
+assert.equal(adminRange.start_time,range.startTime);
+assert.equal(adminRange.end_time,range.endTime);
+assert.equal(adminRange.address,range.address);
+assert.equal(adminRange.contact_phone,range.contactPhone);
+assert.equal(adminRange.contact_email,range.contactEmail.toLowerCase());
+assert.equal(adminRange.slot_date,null);
+assert.equal(adminRange.starts_at,null);
+assert.equal(adminRange.ends_at,null);
+const otherCustomer=(await request('/api/customer/bookings',200,{cookie:accounts[1].cookie})).data.bookings;
+assert.ok(otherCustomer.some(x=>x.id===overlapping.id));
+assert.equal(otherCustomer.some(x=>x.id===dateRequest.id),false);
+const dateReview=(id,status,code)=>
+  request('/api/admin/bookings/status',code,{cookie:auth,body:{id,status,adminNote:'Review fixture only'}});
+await dateReview(dateRequest.id,'completed',409);
+await dateReview(dateRequest.id,'confirmed',200);
+await dateReview(overlapping.id,'rejected',200);
+await dateReview(overlapping.id,'confirmed',409);
+await dateReview(dateRequest.id,'completed',200);
+const customerHistory=(await request('/api/customer/bookings',200,{cookie:user})).data.bookings;
+assert.equal(customerHistory.find(x=>x.id===dateRequest.id)?.status,'completed');
+assert.equal(customerHistory.find(x=>x.id===dateRequest.id)?.admin_note,'Review fixture only');
+assert.equal(customerHistory.find(x=>x.id===dateRequest.id)?.address,range.address);
+assert.equal(customerHistory.find(x=>x.id===booking.id)?.request_kind,'slot');
+assert.equal(customerHistory.find(x=>x.id===booking.id)?.starts_at,'10:00');
+assert.equal(customerHistory.find(x=>x.id===booking.id)?.start_time,'10:00');
+assert.equal((await sendRange(range,201)).data.booking.status,'pending');
+assert.deepEqual(db.prepare('SELECT * FROM bookings ORDER BY id').all(),bookingsBeforeDateMigration);
+assert.deepEqual(db.prepare('SELECT * FROM booking_slots ORDER BY id').all(),slotsBeforeDateMigration);
 assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
 db.close();
 });

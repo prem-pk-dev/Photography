@@ -12,7 +12,7 @@ import { Aperture, ArrowLeft, ArrowRight, CheckCircle2, UploadCloud, Camera, Cla
 import { categories, projects } from "./data";
 import { applySeoMetadata, getBookingUnavailableCopy } from "./seo";
 import { availabilityPath, categoryMatches, localizedPath, portfolioCategoryPath } from "./publicRoutes";
-import { bookingPath, bookingStatus, slotDateLabel, slotTimeLabel, studioDate } from "./bookingUi";
+import { bookingPath, bookingDateTimeRangeLabel, bookingRangeLabel, bookingStatus, slotDateLabel, slotTimeLabel, studioDate } from "./bookingUi";
 import { Showreel } from "./Showreel";
 import { ServiceMotif } from "./ServiceMotif";
 import { StudioProcess } from "./StudioProcess";
@@ -849,7 +849,7 @@ function ContactContentPage() {
       <a href="tel:+918949800427"><span>{language === "hi" ? "फोन" : "Phone"}</span><strong>+91 89498 00427</strong><ArrowRight size={17}/></a>
       <a href="https://wa.me/918949800427" target="_blank" rel="noopener noreferrer"><span>WhatsApp</span><strong>{language === "hi" ? "चैट खोलें" : "Open a chat"}</strong><ArrowRight size={17}/></a>
       <a href="mailto:prem92006@gmail.com"><span>{language === "hi" ? "ईमेल" : "Email"}</span><strong>prem92006@gmail.com</strong><ArrowRight size={17}/></a>
-      <a href={localizedPath(bookingPath,language)}><span>{language === "hi" ? "बुकिंग" : "Booking"}</span><strong>{language === "hi" ? "स्लॉट देखें" : "See available dates"}</strong><ArrowRight size={17}/></a>
+      <a href={localizedPath(bookingPath,language)}><span>{language === "hi" ? "बुकिंग" : "Booking"}</span><strong>{language === "hi" ? "तारीखों का अनुरोध करें" : "Request dates"}</strong><ArrowRight size={17}/></a>
       <a href={localizedPath("/services", language)}><span>{language === "hi" ? "सेवाएँ" : "Services"}</span><strong>{language === "hi" ? "सेवाओं की तुलना करें" : "Compare services"}</strong><ArrowRight size={17}/></a>
     </aside>
     </div>
@@ -1532,7 +1532,7 @@ const adminPanels = [
   ["admin-page-content", "Site pages", "Portfolio, Services & more", Layers3],
   ["admin-site-assets", "Website assets", "Tiles, thumbnails & brand", Image],
   ["asset-upload", "Portfolio media", "Projects, covers & files", Film],
-  ["admin-bookings", "Bookings", "Manage slots & requests", CalendarDays],
+  ["admin-bookings", "Bookings", "Review customer requests", CalendarDays],
   ["admin-enquiries", "Enquiries", "Review project briefs", Inbox],
   ["admin-system", "Settings", "Status, access & history", Settings2],
 ] as const;
@@ -1724,49 +1724,80 @@ function AdminDashboardPage() {
 
 
 type BookingSlot = { id: string; service_slug: string; slot_date: string; starts_at: string; ends_at: string };
-type CustomerBooking = { id: string; service_slug: string; status: string; customer_note: string; admin_note: string; slot_date: string; starts_at: string; ends_at: string; created_at: string };
+type CustomerBooking = {
+  id: string; service_slug: string; status: string; customer_note: string | null; admin_note: string | null;
+  slot_date: string | null; starts_at: string | null; ends_at: string | null; created_at: string;
+  request_kind?: "date_range" | "slot"; start_date?: string | null; end_date?: string | null;
+  start_time?: string | null; end_time?: string | null;
+  address?: string | null; contact_phone?: string | null; contact_email?: string | null;
+};
 const bookingServices = [
   ["photography","Photography","फोटोग्राफी"],["videography","Videography","वीडियोग्राफी"],["photo-editing","Photo editing","फोटो एडिटिंग"],["video-editing","Video editing","वीडियो एडिटिंग"]
 ] as const;
+
+function bookingServiceLabel(slug: string, language: "en" | "hi") {
+  return bookingServices.find(([service]) => service === slug)?.[language === "hi" ? 2 : 1] ?? slug;
+}
+
+function bookingDateLabel(booking: CustomerBooking, language: "en" | "hi") {
+  if (booking.request_kind === "date_range" && booking.start_date && booking.end_date) {
+    return booking.start_time && booking.end_time
+      ? bookingDateTimeRangeLabel(booking.start_date, booking.start_time, booking.end_date, booking.end_time, language)
+      : bookingRangeLabel(booking.start_date, booking.end_date, language);
+  }
+  return booking.slot_date ? slotDateLabel(booking.slot_date, language) : (language === "hi" ? "तारीख उपलब्ध नहीं" : "Date unavailable");
+}
+
+type BookingCustomer = { full_name: string; email: string; phone?: string };
 
 function CustomerBookingPage() {
   const language = useSiteLanguage(), hi = language === "hi";
   const t = (en: string, hindi: string) => hi ? hindi : en;
   const unavailableCopy = getBookingUnavailableCopy(language);
-  const [mode,setMode] = useState<"login"|"register">("register");
-  const [customer,setCustomer] = useState<{full_name:string;email:string}|null>(null);
+  const [mode,setMode] = useState<"login"|"register">("login");
+  const [customer,setCustomer] = useState<BookingCustomer|null>(null);
   const [name,setName] = useState("");
   const [email,setEmail] = useState("");
   const [phone,setPhone] = useState("");
   const [password,setPassword] = useState("");
   const [service,setService] = useState("photography");
-  const [from,setFrom] = useState(() => studioDate());
-  const [slots,setSlots] = useState<BookingSlot[]>([]);
-  const [slotId,setSlotId] = useState("");
-  const [note,setNote] = useState("");
+  const [startDate,setStartDate] = useState("");
+  const [endDate,setEndDate] = useState("");
+  const [startTime,setStartTime] = useState("");
+  const [endTime,setEndTime] = useState("");
+  const [address,setAddress] = useState("");
+  const [contactPhone,setContactPhone] = useState("");
+  const [contactEmail,setContactEmail] = useState("");
   const [bookings,setBookings] = useState<CustomerBooking[]>([]);
-  const [notice,setNotice] = useState("");
+  const [bookingNotice,setBookingNotice] = useState("");
+  const [accountNotice,setAccountNotice] = useState("");
   const [busy,setBusy] = useState(false);
   const [checkingSession,setCheckingSession] = useState(true);
-  const [slotState,setSlotState] = useState<"loading"|"ready"|"error"|"unavailable">("loading");
-  const [slotsVersion,setSlotsVersion] = useState(0);
-  const [historyError,setHistoryError] = useState(false);
+  const [bookingState,setBookingState] = useState<"loading"|"ready"|"unavailable">("loading");
+  const [readinessVersion,setReadinessVersion] = useState(0);
+  const [historyState,setHistoryState] = useState<"loading"|"ready"|"error">("loading");
+  const accountEmailRef = useRef<HTMLInputElement>(null);
+  const today = studioDate();
   const loadBookings = async (signal?: AbortSignal) => {
+    setHistoryState("loading");
     try{
       const r = await fetch("/api/customer/bookings",{credentials:"same-origin",cache:"no-store",signal});
       if(!r.ok)throw new Error();
       const d=await r.json() as {bookings:CustomerBooking[]};
-      if(!signal?.aborted){setBookings(d.bookings||[]);setHistoryError(false);}
-    }catch{if(!signal?.aborted)setHistoryError(true);}
+      if(!signal?.aborted){setBookings(d.bookings||[]);setHistoryState("ready");}
+    }catch{if(!signal?.aborted)setHistoryState("error");}
   };
-  // Fetch the customer session and public slots independently. The slots
-  // endpoint is the source of truth; the general readiness probe is admin-only.
+  const useCustomer = (next: BookingCustomer) => {
+    setCustomer(next);
+    setContactPhone(value => value || next.phone || "");
+    setContactEmail(value => value || next.email);
+  };
   useEffect(()=>{
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>{setCheckingSession(false);controller.abort();},12000);
     fetch("/api/customer/session",{credentials:"same-origin",cache:"no-store",signal:controller.signal})
       .then(async r=>r.ok?r.json():null).then(d=>{
-        if(d?.customer&&!controller.signal.aborted){setCustomer(d.customer);void loadBookings(controller.signal);}
+        if(d?.customer&&!controller.signal.aborted){useCustomer(d.customer);void loadBookings(controller.signal);}
       }).catch(()=>undefined).finally(()=>{
         window.clearTimeout(timeout);
         if(!controller.signal.aborted)setCheckingSession(false);
@@ -1774,52 +1805,59 @@ function CustomerBookingPage() {
     return ()=>{window.clearTimeout(timeout);controller.abort();};
   },[]);
   useEffect(()=>{
-    if(!from)return;
-    const until=new Date(from+"T00:00:00Z");
-    if(Number.isNaN(until.getTime())){setSlotState("error");return;}
-    until.setUTCDate(until.getUTCDate()+60);
     const controller=new AbortController();
-    const timeout=window.setTimeout(()=>{setSlots([]);setSlotId("");setSlotState("error");controller.abort();},12000);
-    setSlotState("loading");
-    const params=new URLSearchParams({service,from,to:until.toISOString().slice(0,10)});
-    fetch("/api/booking/slots?"+params.toString(),{cache:"no-store",signal:controller.signal})
-      .then(async r=>{
-        if(r.status===503){if(!controller.signal.aborted){setSlots([]);setSlotId("");setSlotState("unavailable");}return null;}
-        if(!r.ok)throw new Error();
-        return r.json() as Promise<{slots:BookingSlot[]}>;
-      })
-      .then(d=>{if(d&&!controller.signal.aborted){const list=d.slots??[];setSlots(list);setSlotId(p=>list.some(s=>s.id===p)?p:"");setSlotState("ready");}})
-      .catch(()=>{if(!controller.signal.aborted){setSlots([]);setSlotId("");setSlotState("error");}})
+    const timeout=window.setTimeout(()=>{controller.abort();setBookingState("unavailable");},12000);
+    setBookingState("loading");
+    fetch("/api/ready",{cache:"no-store",signal:controller.signal})
+      .then(async r=>r.ok?await r.json():null)
+      .then(d=>{if(!controller.signal.aborted)setBookingState(d?.capabilities?.bookingDateRange===true?"ready":"unavailable");})
+      .catch(()=>{if(!controller.signal.aborted)setBookingState("unavailable");})
       .finally(()=>window.clearTimeout(timeout));
     return ()=>{window.clearTimeout(timeout);controller.abort();};
-  },[service,from,slotsVersion]);
+  },[readinessVersion]);
   const failText=(code:string)=>code==="invalid_credentials"?t("Email or password is incorrect.","ईमेल या पासवर्ड सही नहीं है।")
     :code==="email_already_registered"?t("This email already has an account. Sign in instead.","इस ईमेल का खाता पहले से है। साइन इन करें।")
-    :code==="slot_unavailable"||code==="slot_already_requested"?t("That time is no longer available. Choose another slot.","यह समय अब उपलब्ध नहीं है। दूसरा स्लॉट चुनें।")
-    :code==="customer_login_required"?t("Your session expired. Sign in again.","सेशन समाप्त हो गया। फिर साइन इन करें।")
-    :code==="validation_failed"?t("Check the details you entered and try again.","दी गई जानकारी जाँचकर फिर कोशिश करें।")
+    :code==="customer_login_required"?t("Your session expired. Sign in again. Your details are still here.","सेशन समाप्त हो गया। फिर साइन इन करें। आपकी जानकारी सुरक्षित है।")
+    :code==="booking_already_requested"?t("You already sent this request. Check Booking status below.","यह अनुरोध पहले ही भेजा जा चुका है। नीचे बुकिंग की स्थिति देखें।")
+    :code==="validation_failed"?t("Check the dates, times and contact details and try again.","तारीखें, समय और संपर्क की जानकारी जाँचकर फिर कोशिश करें।")
     :t("Could not finish right now. Please try again.","अभी पूरा नहीं हो सका। फिर कोशिश करें।");
   const auth = async (e:FormEvent<HTMLFormElement>) => {
-    e.preventDefault();if(busy||checkingSession||slotState==="unavailable")return;setBusy(true);setNotice("");
+    e.preventDefault();if(busy||checkingSession)return;setBusy(true);setAccountNotice("");
     try{
       const r=await fetch("/api/customer/"+mode,{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({fullName:name,email,phone,password})});
-      const d=await r.json();if(!r.ok)throw new Error(d.error||"account_failed");
-      setCustomer(d.customer);setPassword("");setNotice(t("You’re signed in. Choose a time and send a request.","साइन इन हो गया। समय चुनकर अनुरोध भेजें।"));void loadBookings();
-    }catch(e){setPassword("");setNotice(failText(e instanceof Error?e.message:"account_failed"));}
+      const d=await r.json();if(!r.ok||!d.customer)throw new Error(d.error||"account_failed");
+      useCustomer(d.customer);setPassword("");setBookingNotice("");
+      setAccountNotice(t("You’re signed in. You can send your booking request when ready.","साइन इन हो गया। तैयार होने पर बुकिंग का अनुरोध भेजें।"));
+      void loadBookings();
+    }catch(e){setPassword("");setAccountNotice(failText(e instanceof Error?e.message:"account_failed"));}
     finally{setBusy(false);}
   };
-  const requestSlot = async (e:FormEvent<HTMLFormElement>) => {
-    e.preventDefault();if(busy||!customer||!slotId||slotState!=="ready")return;setBusy(true);setNotice("");
-    const requestedSlot=slotId;
+  const requestDates = async (e:FormEvent<HTMLFormElement>) => {
+    e.preventDefault();if(busy||checkingSession||bookingState!=="ready")return;setBookingNotice("");
+    if(!customer){
+      setEmail(current=>current||contactEmail);
+      setPhone(current=>current||contactPhone);
+      accountEmailRef.current?.focus();
+      return;
+    }
+    if(!startDate||!endDate||!startTime||!endTime||startDate<today||endDate<startDate||(startDate===endDate&&endTime<=startTime)){
+      setBookingNotice(t("Choose today or a future date. The event must end after it starts.","आज या आगे की तारीख चुनें। इवेंट खत्म होने का समय शुरू होने के बाद होना चाहिए।"));return;
+    }
+    const digits=contactPhone.replace(/\D/g,"");
+    if(address.trim().length<5||!/^[+()\d .-]+$/.test(contactPhone.trim())||digits.length<7||digits.length>15){
+      setBookingNotice(t("Enter the event address and a valid mobile number.","इवेंट का पता और सही मोबाइल नंबर दर्ज करें।"));return;
+    }
+    setBusy(true);
     try{
-      const r=await fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({slotId:requestedSlot,note})});
-      const d=await r.json();if(!r.ok)throw new Error(d.error||"booking_failed");
-      setNotice(t("Request sent. It is pending until Golden Films confirms it.","अनुरोध भेज दिया। Golden Films की पुष्टि अभी बाकी है।"));
-      setNote("");setSlotId("");setSlots(old=>old.filter(s=>s.id!==requestedSlot));void loadBookings();
+      const r=await fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({startDate,endDate,startTime,endTime,serviceSlug:service,address:address.trim(),contactPhone:contactPhone.trim(),contactEmail:contactEmail.trim()})});
+      const d=await r.json();
+      if(r.status===401)throw new Error("customer_login_required");
+      if(!r.ok||d.booking?.status!=="pending")throw new Error(d.error||"booking_failed");
+      setBookingNotice(t("Request sent. It’s pending until Golden Films confirms it.","अनुरोध भेज दिया। Golden Films की पुष्टि अभी बाकी है।"));
+      setStartDate("");setEndDate("");setStartTime("");setEndTime("");setAddress("");void loadBookings();
     }catch(e){
-      const code=e instanceof Error?e.message:"booking_failed";setNotice(failText(code));
-      if(code==="customer_login_required"){setCustomer(null);setMode("login");}
-      if(code==="slot_unavailable"||code==="slot_already_requested")setSlotsVersion(n=>n+1);
+      const code=e instanceof Error?e.message:"booking_failed";setBookingNotice(failText(code));
+      if(code==="customer_login_required"){setCustomer(null);setBookings([]);setMode("login");setEmail(contactEmail);}
     }finally{setBusy(false);}
   };
   const logout=async()=>{
@@ -1827,67 +1865,78 @@ function CustomerBookingPage() {
     try{
       const r=await fetch("/api/customer/logout",{method:"POST",credentials:"same-origin"});
       if(!r.ok)throw new Error();
-      setCustomer(null);setBookings([]);setName("");setEmail("");setPhone("");setPassword("");setNote("");setNotice(t("Signed out.","साइन आउट हो गया।"));
-    }catch{setNotice(t("Sign out failed. Try again.","साइन आउट नहीं हुआ। फिर कोशिश करें।"));}finally{setBusy(false);}
+      setCustomer(null);setBookings([]);setName("");setEmail("");setPhone("");setPassword("");
+      setStartDate("");setEndDate("");setStartTime("");setEndTime("");setAddress("");setContactPhone("");setContactEmail("");setBookingNotice("");
+      setAccountNotice(t("Signed out.","साइन आउट हो गया।"));
+    }catch{setAccountNotice(t("Sign out failed. Try again.","साइन आउट नहीं हुआ। फिर कोशिश करें।"));}finally{setBusy(false);}
   };
-  const heading=t("Request a photography slot","फोटोग्राफी स्लॉट का अनुरोध करें");
-  return <SiteFrame eyebrow={t("THE GOLDEN FILMS BOOKING DESK","गोल्डन फिल्म्स बुकिंग")} title={heading}>
-    <p className="booking-intro">{t("Choose a time, sign in, and send your request. Golden Films confirms it manually. No online payment.","समय चुनें, साइन इन करें और अनुरोध भेजें। Golden Films पुष्टि करेगा। कोई ऑनलाइन पेमेंट नहीं।")}</p>
-    <ol className="booking-steps" aria-label={t("Booking steps","बुकिंग के चरण")}>
-      <li><span>01</span>{t("Choose a slot","स्लॉट चुनें")}</li><li><span>02</span>{t("Sign in","साइन इन करें")}</li><li><span>03</span>{t("Send request","अनुरोध भेजें")}</li>
-    </ol>
+  return <SiteFrame eyebrow={t("THE GOLDEN FILMS BOOKING DESK","गोल्डन फिल्म्स बुकिंग")} title={t("Request a booking","बुकिंग का अनुरोध करें")}>
+    <p className="booking-intro">{t("Choose your event dates and times. Sign in to send the request. Golden Films confirms bookings manually; there’s no online payment.","इवेंट की तारीखें और समय चुनें। अनुरोध भेजने के लिए साइन इन करें। बुकिंग की पुष्टि Golden Films करेगा। ऑनलाइन पेमेंट नहीं है।")}</p>
     <div className="booking-layout">
-      <section className="service-card booking-card" aria-labelledby="slots-heading">
-        <p className="eyebrow">01 · {t("Availability","उपलब्धता")}</p><h2 id="slots-heading">{t("Choose your time","अपना समय चुनें")}</h2>
-        <div className="booking-filters">
-          <label>{t("Service","सेवा")}<select disabled={busy} value={service} onChange={e=>{setService(e.target.value);setSlotId("");}}>{bookingServices.map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</select></label>
-          <label>{t("Starting from","इस तारीख से")}<input disabled={busy} type="date" min={studioDate()} value={from} onChange={e=>{if(e.target.value){setFrom(e.target.value);setSlotId("");}}}/></label>
-        </div>
-        {slotState==="loading"&&<div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Loading available slots…","उपलब्ध स्लॉट लोड हो रहे हैं…")}</div>}
-        {slotState==="unavailable"&&<div className="booking-empty" role="status"><p>{unavailableCopy.description}</p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Ask about dates","उपलब्धता पूछें")} <ArrowRight size={15}/></a><button type="button" className="button button-outline" onClick={()=>setSlotsVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
-        {slotState==="error"&&<div role="status"><p>{t("Could not load availability.","उपलब्धता लोड नहीं हुई।")}</p><button type="button" className="button button-outline" onClick={()=>setSlotsVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
-        {slotState==="ready"&&slots.length===0&&<div className="booking-empty">
-          <p role="status">{t("No online slots match this selection. Try a different date or ask the studio about availability.","इस विकल्प के लिए कोई ऑनलाइन स्लॉट नहीं है। दूसरी तारीख चुनें या स्टूडियो से उपलब्धता पूछें।")}</p>
-          <a className="text-link" href={localizedPath("/contact/?service="+service+"#enquiry",language)}>{t("Ask the studio about a date","तारीख के बारे में स्टूडियो से पूछें")} <ArrowRight size={15} aria-hidden="true"/></a>
-        </div>}
-        {slotState==="ready"&&slots.length>0&&<fieldset className="booking-slot-list"><legend>{t("Available slots · IST","उपलब्ध स्लॉट · IST")}</legend>{slots.map(s=><label className="booking-slot" key={s.id}>
-          <input type="radio" name="booking-slot-choice" disabled={busy} checked={slotId===s.id} onChange={()=>setSlotId(s.id)}/>
-          <span><strong>{slotDateLabel(s.slot_date,language)}</strong><small>{slotTimeLabel(s.starts_at,s.ends_at,language)}</small></span>
-        </label>)}</fieldset>}
+      <section className="service-card booking-card" aria-labelledby="booking-details-heading">
+        <p className="eyebrow">01 · {t("Booking request","बुकिंग अनुरोध")}</p><h2 id="booking-details-heading">{t("Event details","इवेंट की जानकारी")}</h2>
+        <form className="enquiry-form" onSubmit={requestDates}>
+          <label>{t("Service","सेवा")}<select name="serviceSlug" disabled={busy} value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([id,en,local])=><option key={id} value={id}>{t(en,local)}</option>)}</select></label>
+          <fieldset style={{minInlineSize:0,margin:0,padding:0,border:0}}>
+            <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{t("From (IST)","शुरुआत (IST)")}</legend>
+            <div className="booking-filters">
+              <label>{t("Start date","शुरू होने की तारीख")}<input required disabled={busy} name="startDate" type="date" min={today} value={startDate} onChange={e=>{const next=e.target.value;setStartDate(next);setEndDate(previous=>!previous||previous===startDate||previous<next?next:previous);}} aria-describedby="booking-date-hint"/></label>
+              <label>{t("Start time","शुरू होने का समय")}<input required disabled={busy} name="startTime" type="time" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label>
+            </div>
+          </fieldset>
+          <fieldset style={{minInlineSize:0,margin:0,padding:0,border:0}}>
+            <legend style={{marginBottom:7,padding:0,fontWeight:600}}>{t("To (IST)","समाप्ति (IST)")}</legend>
+            <div className="booking-filters">
+              <label>{t("End date","खत्म होने की तारीख")}<input required disabled={busy} name="endDate" type="date" min={startDate||today} value={endDate} onChange={e=>setEndDate(e.target.value)} aria-describedby="booking-date-hint"/></label>
+              <label>{t("End time","खत्म होने का समय")}<input required disabled={busy} name="endTime" type="time" value={endTime} onChange={e=>setEndTime(e.target.value)}/></label>
+            </div>
+          </fieldset>
+          <small id="booking-date-hint">{t("For a one-day event, use the same date for From and To. All times are in India Standard Time.","एक दिन के इवेंट के लिए दोनों जगह वही तारीख चुनें। सभी समय भारतीय मानक समय (IST) में हैं।")}</small>
+          <label>{t("Event address","इवेंट का पता")}<textarea required disabled={busy} name="address" rows={3} minLength={5} maxLength={500} value={address} onChange={e=>setAddress(e.target.value)}/></label>
+          <label>{t("Mobile number","मोबाइल नंबर")}<input required disabled={busy} name="contactPhone" type="tel" autoComplete="tel" maxLength={30} value={contactPhone} onChange={e=>setContactPhone(e.target.value)}/></label>
+          <label>{t("Email","ईमेल")}<input required disabled={busy} name="contactEmail" type="email" autoComplete="email" maxLength={254} value={contactEmail} onChange={e=>setContactEmail(e.target.value)}/></label>
+          <button className="button button-gold" disabled={busy||checkingSession||bookingState!=="ready"} formNoValidate={!customer}>{busy?t("Please wait…","कृपया रुकें…"):customer?t("Send booking request","बुकिंग का अनुरोध भेजें"):t("Sign in to send","भेजने के लिए साइन इन करें")}</button>
+        </form>
+        {bookingState==="loading"&&<div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking booking service…","बुकिंग सेवा जाँची जा रही है…")}</div>}
+        {bookingState==="unavailable"&&<div className="booking-empty" role="status"><p>{unavailableCopy.description}</p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Contact Golden Films","Golden Films से संपर्क करें")} <ArrowRight size={15}/></a><button type="button" className="button button-outline" onClick={()=>setReadinessVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
+        {bookingNotice&&<p className="form-notice" role="status">{bookingNotice}</p>}
       </section>
       <section className="service-card booking-card" id="booking-account" aria-labelledby="account-heading">
-        <p className="eyebrow">02 · {t(customer?"Booking request":"Your account",customer?"बुकिंग अनुरोध":"आपका खाता")}</p>
-        {slotState==="unavailable" ? <><h2 id="account-heading">{t("Online booking paused","ऑनलाइन बुकिंग अभी उपलब्ध नहीं")}</h2><p>{t("You can still contact Golden Films to ask about a date.","तारीख पूछने के लिए Golden Films से संपर्क कर सकते हैं।")}</p></> : checkingSession?<><h2 id="account-heading">{t("Your booking account","आपका बुकिंग खाता")}</h2><div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking your session…","सेशन जाँचा जा रहा है…")}</div></>:!customer?<><h2 id="account-heading">{t("Continue with an account","खाते से आगे बढ़ें")}</h2>
+        <p className="eyebrow">02 · {t("Your account","आपका खाता")}</p>
+        {checkingSession?<><h2 id="account-heading">{t("Your booking account","आपका बुकिंग खाता")}</h2><div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking your session…","सेशन जाँचा जा रहा है…")}</div></>:!customer?<><h2 id="account-heading">{t("Sign in to book","बुकिंग के लिए साइन इन करें")}</h2>
           <div className="filter-row" role="group" aria-label={t("Account options","खाते के विकल्प")}>
-            <button type="button" className={"filter-chip "+(mode==="register"?"active":"")} aria-pressed={mode==="register"} disabled={busy} onClick={()=>{setMode("register");setPassword("");setNotice("");}}>{t("Create account","खाता बनाएँ")}</button>
-            <button type="button" className={"filter-chip "+(mode==="login"?"active":"")} aria-pressed={mode==="login"} disabled={busy} onClick={()=>{setMode("login");setPassword("");setNotice("");}}>{t("Sign in","साइन इन")}</button>
+            <button type="button" className={"filter-chip "+(mode==="login"?"active":"")} aria-pressed={mode==="login"} disabled={busy} onClick={()=>{setMode("login");setPassword("");setAccountNotice("");}}>{t("Sign in","साइन इन")}</button>
+            <button type="button" className={"filter-chip "+(mode==="register"?"active":"")} aria-pressed={mode==="register"} disabled={busy} onClick={()=>{setMode("register");setPassword("");setAccountNotice("");}}>{t("Create account","खाता बनाएँ")}</button>
           </div>
           <form className="enquiry-form" onSubmit={auth}>
             {mode==="register"&&<><label>{t("Full name","पूरा नाम")}<input required minLength={2} maxLength={100} autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label><label>{t("Phone","फोन")}<input required type="tel" autoComplete="tel" maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)}/></label></>}
-            <label>{t("Email","ईमेल")}<input required type="email" autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+            <label>{t("Account email","खाते का ईमेल")}<input ref={accountEmailRef} required type="email" autoComplete="username" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
             <label>{t("Password","पासवर्ड")}<input required type="password" autoComplete={mode==="register"?"new-password":"current-password"} minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/>{mode==="register"&&<small>{t("At least 12 characters.","कम से कम 12 अक्षर।")}</small>}</label>
             <button className="button button-gold" disabled={busy}>{busy?t("Please wait…","कृपया रुकें…"):mode==="register"?t("Create account","खाता बनाएँ"):t("Sign in","साइन इन")}</button>
           </form>
         </>:<><div className="booking-account-heading"><h2 id="account-heading">{customer.full_name}</h2><button type="button" className="button button-outline" disabled={busy} onClick={logout}>{t("Sign out","साइन आउट")}</button></div>
-          <p className="section-subtitle">{t("Choose an available slot, then send your request.","उपलब्ध स्लॉट चुनें, फिर अनुरोध भेजें।")}</p>
-          <form className="enquiry-form" onSubmit={requestSlot}>
-            <label>{t("Event details (optional)","इवेंट की जानकारी (वैकल्पिक)")}<textarea rows={3} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} placeholder={t("Venue or special requirements","स्थान या खास ज़रूरतें")}/></label>
-            <button className="button button-gold" disabled={busy||!slotId||slotState!=="ready"}>{busy?t("Sending…","भेज रहे हैं…"):t("Send booking request","बुकिंग का अनुरोध भेजें")}</button>
-          </form>
+          <p className="section-subtitle">{t("Signed in. You can edit the phone and email for this event before submitting.","साइन इन है। भेजने से पहले इस इवेंट का मोबाइल नंबर और ईमेल बदल सकते हैं।")}</p>
         </>}
-        {notice&&<p className="form-notice" role="status">{notice}</p>}
+        {accountNotice&&<p className="form-notice" role="status">{accountNotice}</p>}
       </section>
     </div>
     {customer&&<section className="page-section" aria-labelledby="booking-history-heading"><p className="eyebrow">03 · {t("YOUR REQUESTS","आपके अनुरोध")}</p>
       <h2 id="booking-history-heading">{t("Booking status","बुकिंग की स्थिति")}</h2>
-      {historyError?<p role="status">{t("Could not refresh requests.","अनुरोध लोड नहीं हुए।")} <button className="button button-outline" type="button" onClick={()=>void loadBookings()}>{t("Retry","फिर कोशिश करें")}</button></p>
+      {historyState==="error"?<p role="status">{t("Could not refresh requests.","अनुरोध लोड नहीं हुए।")} <button className="button button-outline" type="button" onClick={()=>void loadBookings()}>{t("Retry","फिर कोशिश करें")}</button></p>
+      :historyState==="loading"?<p role="status">{t("Loading your requests…","आपके अनुरोध लोड हो रहे हैं…")}</p>
       :bookings.length===0?<p>{t("You have not sent a booking request yet.","आपने अभी कोई बुकिंग अनुरोध नहीं भेजा है।")}</p>
-      :<div className="services-grid">{bookings.map(b=><article className="service-card" key={b.id}><span className={"booking-status status-"+b.status}>{bookingStatus[b.status]?.[hi?1:0]??b.status}</span><h3>{slotDateLabel(b.slot_date,language)}</h3><p>{slotTimeLabel(b.starts_at,b.ends_at,language)}</p>{b.admin_note&&<p>{b.admin_note}</p>}</article>)}</div>}
+      :<div className="services-grid">{bookings.map(b=><article className="service-card booking-admin-row" style={{overflowWrap:"anywhere"}} key={b.id}>
+        <span className={"booking-status status-"+b.status}>{bookingStatus[b.status]?.[hi?1:0]??b.status}</span><h3>{bookingDateLabel(b,language)}</h3><p>{bookingServiceLabel(b.service_slug,language)}</p>
+        {b.request_kind==="date_range"?<p>{b.address}</p>:b.starts_at&&b.ends_at&&<p>{slotTimeLabel(b.starts_at,b.ends_at,language)}</p>}
+        {b.admin_note&&<p>{b.admin_note}</p>}
+      </article>)}</div>}
     </section>}
   </SiteFrame>;
 }
 
 function AdminBookingManager() {
+  const language=useSiteLanguage(), hi=language==="hi";
+  const t=(en:string,hindi:string)=>hi?hindi:en;
   const [bookings,setBookings]=useState<Array<CustomerBooking & {full_name:string;email:string;phone:string}>>([]);
   const [slots,setSlots]=useState<Array<BookingSlot & {status:string;active_requests:number}>>([]);
   const [service,setService]=useState("photography"), [date,setDate]=useState(()=>studioDate(1));
@@ -1896,34 +1945,48 @@ function AdminBookingManager() {
   const [message,setMessage]=useState(""), [active,setActive]=useState("");
   const [setup,setSetup]=useState<"checking"|"ready"|"pending"|"unavailable">("checking");
   const [view,setView]=useState<"pending"|"all">("pending");
+  const [legacyOpen,setLegacyOpen]=useState(false);
+  const [legacyState,setLegacyState]=useState<"loading"|"ready"|"error">("loading");
   const appendError=(code:string)=>({
-    booking_state_conflict:"This request changed since it was loaded. Refresh and review it before trying again.",
-    booking_not_pending:"This request is no longer pending.",
-    slot_has_active_booking:"You cannot block a slot with an active request.",
-    slot_exists:"A slot already uses these details.",
-    validation_failed:"Check the date, time, and service and try again.",
-  })[code as "booking_state_conflict"] || "Could not complete the update. Refresh to check the latest status.";
+    booking_state_conflict:t("This request changed. Refresh and review it again.","यह अनुरोध बदल गया है। रिफ्रेश करके फिर देखें।"),
+    booking_not_pending:t("This request is no longer pending.","इस अनुरोध की समीक्षा हो चुकी है।"),
+    slot_has_active_booking:t("You cannot block a slot with an active request.","सक्रिय अनुरोध वाला स्लॉट बंद नहीं कर सकते।"),
+    slot_exists:t("A slot already uses these details.","इन विवरणों वाला स्लॉट पहले से मौजूद है।"),
+    validation_failed:t("Check the details and try again.","जानकारी जाँचकर फिर कोशिश करें।"),
+  })[code as "booking_state_conflict"] || t("Could not complete the update. Refresh to check the latest status.","अपडेट नहीं हुआ। नई स्थिति देखने के लिए रिफ्रेश करें।");
   const reload=async(signal?:AbortSignal)=>{
-    const opts={credentials:"same-origin" as const,cache:"no-store" as const,signal};
-    const [b,s]=await Promise.all([fetch("/api/admin/bookings",opts),fetch("/api/admin/slots",opts)]);
-    if(!b.ok||!s.ok)throw new Error("Booking data could not load.");
-    const [bd,sd]=await Promise.all([b.json(),s.json()]);
-    if(!signal?.aborted){setBookings(bd.bookings||[]);setSlots(sd.slots||[]);}
+    const response=await fetch("/api/admin/bookings",{credentials:"same-origin",cache:"no-store",signal});
+    if(!response.ok)throw new Error("booking_load_failed");
+    const data=await response.json();
+    if(!signal?.aborted)setBookings(data.bookings||[]);
+  };
+  const reloadLegacy=async(signal?:AbortSignal)=>{
+    setLegacyState("loading");
+    try{
+      const response=await fetch("/api/admin/slots",{credentials:"same-origin",cache:"no-store",signal});
+      if(!response.ok)throw new Error();
+      const data=await response.json();
+      if(!signal?.aborted){setSlots(data.slots||[]);setLegacyState("ready");}
+    }catch{if(!signal?.aborted)setLegacyState("error");}
   };
   const check=async(signal?:AbortSignal)=>{
     setSetup("checking");
     try{
       const r=await fetch("/api/ready",{cache:"no-store",signal});
       if(!r.ok)throw new Error();
-      const data=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean}};
+      const data=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean;bookingDateRange?:boolean}};
       if(data.readiness!=="ready")throw new Error();
       if(signal?.aborted)return;
-      if(data.capabilities?.customerBooking!==true){setSetup("pending");return;}
+      if(data.capabilities?.customerBooking!==true&&data.capabilities?.bookingDateRange!==true){setSetup("pending");return;}
       await reload(signal);
       if(!signal?.aborted)setSetup("ready");
     }catch{if(!signal?.aborted)setSetup("unavailable");}
   };
   useEffect(()=>{const c=new AbortController();void check(c.signal);return ()=>c.abort();},[]);
+  useEffect(()=>{
+    if(!legacyOpen)return;
+    const c=new AbortController();void reloadLegacy(c.signal);return ()=>c.abort();
+  },[legacyOpen]);
   const mutate=async(key:string,url:string,body:Record<string,string>,success:string)=>{
     if(active)return false;
     setActive(key);setMessage("");
@@ -1931,54 +1994,73 @@ function AdminBookingManager() {
       const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify(body)});
       const data=await r.json();
       if(!r.ok){setMessage(appendError(data.error));return false;}
-      try{await reload();setMessage(success);}catch{setMessage(success+" The list could not refresh. Refresh this page before acting again.");setSetup("unavailable");}
+      try{
+        await reload();
+        if(legacyOpen)await reloadLegacy();
+        setMessage(success);
+      }catch{setMessage(success+" "+t("The list could not refresh. Refresh before acting again.","सूची ताज़ा नहीं हुई। फिर बदलाव करने से पहले रिफ्रेश करें।"));setSetup("unavailable");}
       return true;
-    }catch{setMessage("Could not verify whether that update finished. Refresh before trying again.");setSetup("unavailable");return false;}
+    }catch{setMessage(t("Could not verify the update. Refresh before trying again.","अपडेट की पुष्टि नहीं हुई। दोबारा कोशिश से पहले रिफ्रेश करें।"));setSetup("unavailable");return false;}
     finally{setActive("");}
   };
-  const addSlot=(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();if(end<=start||date<studioDate()){setMessage("Choose a future date or today, and an end time after the start.");return;}void mutate("add","/api/admin/slots",{serviceSlug:service,date,startsAt:start,endsAt:end},"Slot added.");};
+  const addSlot=(e:FormEvent<HTMLFormElement>)=>{
+    e.preventDefault();
+    if(end<=start||date<studioDate()){setMessage(t("Choose today or a future date, with an end time after the start.","आज या आगे की तारीख चुनें। खत्म होने का समय शुरू होने के बाद रखें।"));return;}
+    void mutate("add","/api/admin/slots",{serviceSlug:service,date,startsAt:start,endsAt:end},t("Slot added.","स्लॉट जोड़ दिया।"));
+  };
   const change=async(id:string,status:string)=>{
-    if(["rejected","cancelled"].includes(status)&&!window.confirm(status==="rejected"?"Decline this booking request?":"Cancel this confirmed booking?"))return;
-    const ok=await mutate(id,"/api/admin/bookings/status",{id,status,adminNote:notes[id]||""},"Booking marked "+status+".");
+    if(["rejected","cancelled"].includes(status)&&!window.confirm(status==="rejected"?t("Decline this booking request?","इस बुकिंग अनुरोध को अस्वीकार करें?"):t("Cancel this confirmed booking?","इस पक्की बुकिंग को रद्द करें?")))return;
+    const ok=await mutate(id,"/api/admin/bookings/status",{id,status,adminNote:notes[id]||""},t("Booking updated.","बुकिंग की स्थिति अपडेट हो गई।"));
     if(ok)setNotes(previous=>({...previous,[id]:""}));
   };
-  const block=(id:string,status:string)=>void mutate(id,"/api/admin/slots/status",{id,status},status==="blocked"?"Slot blocked.":"Slot opened.");
+  const block=(id:string,status:string)=>void mutate(id,"/api/admin/slots/status",{id,status},status==="blocked"?t("Slot blocked.","स्लॉट बंद कर दिया।"):t("Slot opened.","स्लॉट खोल दिया।"));
   const pending=bookings.filter(row=>row.status==="pending");
   const shown=view==="pending"?pending:bookings;
-  const label=(id:string)=>bookingServices.find(([key])=>key===id)?.[1]??id;
+  const label=(id:string)=>bookingServiceLabel(id,language);
   return <section id="admin-bookings" className="page-section">
-    <p className="eyebrow">OWNER WORKSPACE</p><h2>Customer bookings</h2>
+    <p className="eyebrow">{t("OWNER WORKSPACE","स्टूडियो प्रबंधन")}</p><h2>{t("Customer bookings","ग्राहकों की बुकिंग")}</h2>
     {message&&<p className="form-notice" role="status">{message}</p>}
-    {setup!=="ready"?<article className="service-card" role="status"><h3>{setup==="checking"?"Checking booking setup":setup==="pending"?"Online booking is not enabled here":"Could not load booking management"}</h3>
-      {setup==="pending"&&<p>The current environment has no booking schema. Other admin features still work.</p>}
-      {setup==="unavailable"&&<button className="button button-outline" type="button" onClick={()=>void check()}>Reload bookings</button>}</article>:<>
-      <div className="booking-layout">
-        <article className="service-card booking-card"><p className="eyebrow">TIME ZONE · IST</p><h3>Open a slot</h3><form className="enquiry-form" onSubmit={addSlot}>
-          <label>Service<select disabled={!!active} value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
-          <label>Date<input disabled={!!active} type="date" required min={studioDate()} value={date} onChange={e=>setDate(e.target.value)}/></label>
-          <div className="booking-filters"><label>Starts at<input disabled={!!active} type="time" required value={start} onChange={e=>setStart(e.target.value)}/></label><label>Ends at<input disabled={!!active} type="time" required value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
-          <button className="button button-gold" disabled={!!active}>{active==="add"?"Saving…":"Open slot"}</button>
-        </form></article>
-        <article className="service-card booking-card"><p className="eyebrow">AT A GLANCE</p><h3>{pending.length} pending {pending.length===1?"request":"requests"}</h3>
-          <p className="section-subtitle">A customer’s request is not a confirmed booking until you approve it. Online payments are not enabled.</p>
-          <p>{slots.filter(row=>row.status==="available"&&row.slot_date>=studioDate()&&row.active_requests===0).length} upcoming open slots</p><a className="button button-outline" href={bookingPath}>View customer page <ArrowRight size={15}/></a>
-        </article>
-      </div>
-      <div className="section-heading"><h3>Requests</h3><div className="filter-row" role="group" aria-label="Filter booking requests">
-        <button type="button" className={"filter-chip "+(view==="pending"?"active":"")} aria-pressed={view==="pending"} onClick={()=>setView("pending")}>Pending</button>
-        <button type="button" className={"filter-chip "+(view==="all"?"active":"")} aria-pressed={view==="all"} onClick={()=>setView("all")}>All requests</button></div></div>
-      {shown.length===0?<p className="booking-empty">No {view==="pending"?"pending ":""}booking requests.</p>:shown.map(b=><article className="service-card booking-admin-row" key={b.id}>
-        <span className={"booking-status status-"+b.status}>{bookingStatus[b.status]?.[0]??b.status}</span><h3>{b.full_name}</h3><p>{label(b.service_slug)} · {slotDateLabel(b.slot_date,"en")} · {slotTimeLabel(b.starts_at,b.ends_at,"en")}</p>
-        <p>{b.email} · {b.phone}</p>{b.customer_note&&<p>{b.customer_note}</p>}
-        {["pending","confirmed"].includes(b.status)&&<><label className="enquiry-form">Customer-visible response<input disabled={!!active} value={notes[b.id]??""} onChange={e=>{const value=e.target.value;setNotes(previous=>({...previous,[b.id]:value}));}} maxLength={1000} placeholder="Optional note"/></label>
-        <div className="filter-row">{b.status==="pending"?<><button type="button" className="button button-gold" disabled={!!active} onClick={()=>void change(b.id,"confirmed")}>Approve booking</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"rejected")}>Decline</button></>:<><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"completed")}>Mark complete</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"cancelled")}>Cancel booking</button></>}</div></>}
+    {setup!=="ready"?<article className="service-card" role="status"><h3>{setup==="checking"?t("Loading booking requests","बुकिंग अनुरोध लोड हो रहे हैं"):setup==="pending"?t("Booking is not enabled here","यहाँ बुकिंग चालू नहीं है"):t("Could not load booking requests","बुकिंग अनुरोध लोड नहीं हुए")}</h3>
+      {setup!=="checking"&&<button className="button button-outline" type="button" onClick={()=>void check()}>{t("Reload bookings","बुकिंग फिर लोड करें")}</button>}</article>:<>
+      <article className="service-card booking-admin-row">
+        <h3>{hi?pending.length+" अनुरोधों की समीक्षा बाकी":pending.length+" pending "+(pending.length===1?"request":"requests")}</h3>
+        <p className="section-subtitle">{t("A request is not a confirmed booking until you approve it.","आपकी मंज़ूरी मिलने पर ही बुकिंग पक्की होगी।")}</p>
+        <a className="text-link" href={localizedPath(bookingPath,language)}>{t("View customer page","ग्राहक पेज देखें")} <ArrowRight size={15}/></a>
+      </article>
+      <div className="section-heading"><h3>{t("Requests","अनुरोध")}</h3><div className="filter-row" role="group" aria-label={t("Filter booking requests","बुकिंग अनुरोध फ़िल्टर करें")}>
+        <button type="button" className={"filter-chip "+(view==="pending"?"active":"")} aria-pressed={view==="pending"} onClick={()=>setView("pending")}>{t("Pending","समीक्षा बाकी")}</button>
+        <button type="button" className={"filter-chip "+(view==="all"?"active":"")} aria-pressed={view==="all"} onClick={()=>setView("all")}>{t("All requests","सभी अनुरोध")}</button>
+        <button type="button" className="filter-chip" disabled={!!active} onClick={()=>void check()}>{t("Refresh","रिफ्रेश")}</button></div></div>
+      {shown.length===0?<p className="booking-empty">{view==="pending"?t("No pending booking requests.","कोई अनुरोध समीक्षा के लिए बाकी नहीं है।"):t("No booking requests.","कोई बुकिंग अनुरोध नहीं है।")}</p>:shown.map(b=><article className="service-card booking-admin-row" style={{overflowWrap:"anywhere"}} key={b.id}>
+        <span className={"booking-status status-"+b.status}>{bookingStatus[b.status]?.[hi?1:0]??b.status}</span><h3>{b.full_name}</h3>
+        <p>{label(b.service_slug)} · {bookingDateLabel(b,language)}{b.request_kind!=="date_range"&&b.starts_at&&b.ends_at?" · "+slotTimeLabel(b.starts_at,b.ends_at,language):""}</p>
+        {b.request_kind==="date_range"&&<p><strong>{t("Event address","इवेंट का पता")}: </strong>{b.address}</p>}
+        <p><strong>{t("Email","ईमेल")}: </strong>{b.contact_email||b.email}<br/><strong>{t("Mobile","मोबाइल")}: </strong>{b.contact_phone||b.phone}</p>
+        {b.customer_note&&<p>{b.customer_note}</p>}
+        {b.admin_note&&<p><strong>{t("Previous response","पिछला जवाब")}: </strong>{b.admin_note}</p>}
+        {["pending","confirmed"].includes(b.status)&&<><label className="enquiry-form">{t("Customer-visible response","ग्राहक को दिखने वाला जवाब")}<input disabled={!!active} value={notes[b.id]??""} onChange={e=>{const value=e.target.value;setNotes(previous=>({...previous,[b.id]:value}));}} maxLength={1000} placeholder={t("Optional note","वैकल्पिक नोट")}/></label>
+        <div className="filter-row">{b.status==="pending"?<><button type="button" className="button button-gold" disabled={!!active} onClick={()=>void change(b.id,"confirmed")}>{t("Approve booking","बुकिंग मंज़ूर करें")}</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"rejected")}>{t("Decline","अस्वीकार करें")}</button></>:<><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"completed")}>{t("Mark complete","पूरी हुई चिह्नित करें")}</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"cancelled")}>{t("Cancel booking","बुकिंग रद्द करें")}</button></>}</div></>}
       </article>)}
-      <h3>Manage slots</h3>
-      {slots.length===0&&<p className="booking-empty">No slots have been created yet.</p>}
-      {slots.map(s=><article className="service-card booking-admin-row" key={s.id}><p>{label(s.service_slug)} · {slotDateLabel(s.slot_date,"en")} · {slotTimeLabel(s.starts_at,s.ends_at,"en")}</p>
-        <p className="section-subtitle">{s.status} · {s.active_requests} active {s.active_requests===1?"request":"requests"}</p>
-        <button type="button" className="button button-outline" disabled={!!active||(s.status==="available"&&s.active_requests>0)} onClick={()=>block(s.id,s.status==="available"?"blocked":"available")}>{s.status==="available"?"Block slot":"Open slot"}</button>
-      </article>)}
+      <details className="service-card booking-admin-row" open={legacyOpen} onToggle={e=>setLegacyOpen(e.currentTarget.open)}>
+        <summary>{t("Legacy time slots","पुराने टाइम स्लॉट")}</summary>
+        {legacyOpen&&<>
+          <p>{t("Customers no longer choose time slots. These controls are only for the old slot system.","ग्राहक अब टाइम स्लॉट नहीं चुनते। ये विकल्प सिर्फ़ पुराने स्लॉट सिस्टम के लिए हैं।")}</p>
+          {legacyState==="loading"?<p role="status">{t("Loading legacy slots…","पुराने स्लॉट लोड हो रहे हैं…")}</p>
+          :legacyState==="error"?<button type="button" className="button button-outline" onClick={()=>void reloadLegacy()}>{t("Reload legacy slots","पुराने स्लॉट फिर लोड करें")}</button>:<>
+            <form className="enquiry-form" onSubmit={addSlot}>
+              <label>{t("Service","सेवा")}<select disabled={!!active} value={service} onChange={e=>setService(e.target.value)}>{bookingServices.map(([v,en,local])=><option key={v} value={v}>{t(en,local)}</option>)}</select></label>
+              <label>{t("Date","तारीख")}<input disabled={!!active} type="date" required min={studioDate()} value={date} onChange={e=>setDate(e.target.value)}/></label>
+              <div className="booking-filters"><label>{t("Starts at (IST)","शुरू होने का समय (IST)")}<input disabled={!!active} type="time" required value={start} onChange={e=>setStart(e.target.value)}/></label><label>{t("Ends at (IST)","खत्म होने का समय (IST)")}<input disabled={!!active} type="time" required value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
+              <button className="button button-gold" disabled={!!active}>{active==="add"?t("Saving…","सेव हो रहा है…"):t("Open legacy slot","पुराना स्लॉट खोलें")}</button>
+            </form>
+            {slots.length===0&&<p className="booking-empty">{t("No legacy slots.","कोई पुराना स्लॉट नहीं है।")}</p>}
+            {slots.map(s=><article className="service-card booking-admin-row" key={s.id}><p>{label(s.service_slug)} · {slotDateLabel(s.slot_date,language)} · {slotTimeLabel(s.starts_at,s.ends_at,language)}</p>
+              <p className="section-subtitle">{s.status==="available"?t("Open","खुला"):t("Blocked","बंद")} · {s.active_requests} {t("active requests","सक्रिय अनुरोध")}</p>
+              <button type="button" className="button button-outline" disabled={!!active||(s.status==="available"&&s.active_requests>0)} onClick={()=>block(s.id,s.status==="available"?"blocked":"available")}>{s.status==="available"?t("Block slot","स्लॉट बंद करें"):t("Open slot","स्लॉट खोलें")}</button>
+            </article>)}
+          </>}
+        </>}
+      </details>
     </>}
   </section>;
 }

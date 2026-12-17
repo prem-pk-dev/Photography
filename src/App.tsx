@@ -19,7 +19,7 @@ import { ServiceIllustration, useServiceIllustrations } from "./ServiceIllustrat
 
 const copy = {
   en: {
-    nav: ["Home", "Portfolio", "Services", "About", "Showreel", "Contact", "Book a slot"],
+    nav: ["Home", "Portfolio", "Services", "About", "Showreel", "Contact", "Booking"],
     eyebrow: "INDEPENDENT PHOTO & FILM STUDIO",
     heroTitle: "For the moments you want to keep.",
     heroText: "Wedding stories, portraits and films, captured with care and finished frame by frame.",
@@ -76,7 +76,7 @@ const copy = {
     allRights: "All sample projects and images are for demonstration only."
   },
   hi: {
-    nav: ["होम", "पोर्टफोलियो", "सेवाएँ", "परिचय", "शो-रील", "संपर्क", "स्लॉट बुक करें"],
+    nav: ["होम", "पोर्टफोलियो", "सेवाएँ", "परिचय", "शो-रील", "संपर्क", "बुकिंग"],
     eyebrow: "फोटोग्राफी · फिल्ममेकिंग · एडिटिंग",
     heroTitle: "उन पलों के लिए जिन्हें आप सँजोना चाहते हैं।",
     heroText: "खास पलों और ब्रांड्स के लिए फोटोग्राफी, सिनेमैटिक फिल्में और बेहतरीन एडिटिंग।",
@@ -231,7 +231,7 @@ export default function App() {
             <h1>{t.heroTitle}</h1>
             <p className="hero-description">{t.heroText}</p>
             <div className="hero-buttons">
-              <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "उपलब्ध स्लॉट देखें" : "See available dates"}</a>
+              <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "तारीखों का अनुरोध करें" : "Request dates"}</a>
               <a className="button button-outline" href="#featured">{t.viewPortfolio}<ArrowDownRight size={17} /></a>
             </div>
             <a className="button button-outline hero-reel-link" href="#showreel"><Play size={14} aria-hidden="true" />{language === "hi" ? "शो-रील देखें" : "Watch the showreel"}</a>
@@ -352,9 +352,9 @@ export default function App() {
         <aside className="studio-callout section-wrap" aria-labelledby="studio-callout-title">
           <div><p className="eyebrow"><span />{language === "hi" ? "बुकिंग" : "STUDIO BOOKINGS"}</p>
             <h2 id="studio-callout-title">{language === "hi" ? "आपकी अगली कहानी कब है?" : "When is your next story?"}</h2>
-            <p>{language === "hi" ? "खाली स्लॉट देखें और अनुरोध भेजें। स्टूडियो मंज़ूरी के बाद बुकिंग पक्की करेगा।" : "See available dates and request a slot. The studio will confirm your booking after review."}</p>
+            <p>{language === "hi" ? "इवेंट की तारीखें और समय भेजें। स्टूडियो की मंज़ूरी के बाद ही बुकिंग पक्की होगी।" : "Send your event dates and times. The studio will confirm your booking after review."}</p>
           </div>
-          <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "स्लॉट देखें" : "View booking calendar"}<ArrowRight size={16} /></a>
+          <a className="button button-gold" href={localizedPath(bookingPath, language)}><CalendarDays size={17} />{language === "hi" ? "बुकिंग का अनुरोध करें" : "Request a booking"}<ArrowRight size={16} /></a>
         </aside>
         <section className="contact-section section-wrap" id="contact">
           <div className="contact-copy">
