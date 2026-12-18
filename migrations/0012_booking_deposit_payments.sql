@@ -1,11 +1,25 @@
 -- Additive: existing requests do not need a deposit unless an owner sets a quote.
 ALTER TABLE booking_date_requests ADD COLUMN requires_deposit INTEGER NOT NULL DEFAULT 0 CHECK (requires_deposit IN (0,1));
 
+-- Private reusable defaults. Quotes copy their own recipient snapshot;
+-- updating this table cannot change an existing quote.
+CREATE TABLE IF NOT EXISTS booking_payment_profiles (
+  admin_user_id TEXT PRIMARY KEY NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  payee_name TEXT NOT NULL CHECK (length(trim(payee_name)) BETWEEN 1 AND 100),
+  upi_id TEXT,
+  bank_name TEXT,
+  account_number TEXT,
+  ifsc TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK ((bank_name IS NULL AND account_number IS NULL AND ifsc IS NULL)
+    OR (bank_name IS NOT NULL AND account_number IS NOT NULL AND ifsc IS NOT NULL)),
+  CHECK (upi_id IS NOT NULL OR bank_name IS NOT NULL)
+);
+
 CREATE TABLE IF NOT EXISTS booking_deposit_payments (
   booking_id TEXT PRIMARY KEY REFERENCES booking_date_requests(id) ON DELETE RESTRICT,
-  total_paise INTEGER NOT NULL CHECK (typeof(total_paise) = 'integer' AND total_paise BETWEEN 2 AND 1000000000),
-  advance_percent INTEGER NOT NULL CHECK (typeof(advance_percent) = 'integer' AND advance_percent BETWEEN 1 AND 100),
-  deposit_paise INTEGER NOT NULL CHECK (deposit_paise = (total_paise * advance_percent + 99) / 100),
+  total_paise INTEGER NOT NULL CHECK (typeof(total_paise) = 'integer' AND total_paise BETWEEN 1 AND 1000000000),
+  deposit_paise INTEGER NOT NULL CHECK (typeof(deposit_paise) = 'integer' AND deposit_paise BETWEEN 1 AND total_paise),
   payee_name TEXT NOT NULL CHECK (length(trim(payee_name)) BETWEEN 1 AND 100),
   upi_id TEXT,
   bank_name TEXT,

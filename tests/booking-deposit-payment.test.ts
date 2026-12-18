@@ -23,7 +23,7 @@ function fixture() {
     sqlite.exec(readFileSync("migrations/" + file, "utf8"));
   }
   const key = (s: string) => createHash("sha256").update(s).digest("hex");
-  for (const [id, role] of [["owner","owner"],["editor","editor"]]) {
+  for (const [id, role] of [["owner","owner"],["editor","editor"],["owner2","owner"]]) {
     sqlite.prepare("INSERT INTO admin_users (id,email,password_hash,password_salt,role,is_active) VALUES (?,?,?,?,?,1)")
       .run(id,id+"@example.test","unused","unused",role);
     sqlite.prepare("INSERT INTO admin_sessions(id,admin_user_id,token_hash,expires_at) VALUES (?,?,?,'2099-12-20')")
@@ -65,8 +65,9 @@ function fixture() {
   ).get()?.n ?? 0);
   let paymentEnabled = true;
   let ipEnd = 10;
-  const request = (path: string, options: { cookie?: string; method?: string; json?: unknown; image?: Uint8Array; mime?: string; transferMethod?: string; reference?: string; revision?: string; body?: ReadableStream<Uint8Array> } = {}) => {
-    const headers = new Headers({ origin: fixtureOrigin, "cf-connecting-ip": "192.0.2." + ipEnd++ });
+  const request = (path: string, options: { cookie?: string; method?: string; json?: unknown; image?: Uint8Array; mime?: string; transferMethod?: string; reference?: string; revision?: string; origin?: string | null; body?: ReadableStream<Uint8Array> } = {}) => {
+    const headers = new Headers({ "cf-connecting-ip": "192.0.2." + ipEnd++ });
+    if (options.origin !== null) headers.set("origin",options.origin ?? fixtureOrigin);
     if (options.cookie) headers.set("cookie",options.cookie);
     if (options.transferMethod) headers.set("X-Payment-Method",options.transferMethod);
     if (options.reference) headers.set("X-Payment-Reference",options.reference);
@@ -90,8 +91,8 @@ function fixture() {
     startDate:"2099-03-02",endDate:"2099-03-04",startTime,endTime:"22:00",serviceSlug,address:"Synthetic event venue, Jaipur",
     contactPhone:"+91 01234 56789",contactEmail:"synthetic@example.test",
   }});
-  const quote = (id: string, totalPaise: number, cookie = owner, advancePercent = 35, destinations: unknown = allDestinations) =>
-    request("/api/admin/bookings/"+id+"/payment/quote",{cookie,json:{totalPaise,advancePercent,destinations}});
+  const quote = (id: string, totalPaise: number, cookie = owner, depositPaise = 35_001, destinations: unknown = allDestinations) =>
+    request("/api/admin/bookings/"+id+"/payment/quote",{cookie,json:{totalPaise,depositPaise,destinations}});
   const update = (id: string, status: string) =>
     request("/api/admin/bookings/status",{cookie:owner,json:{id,status}});
   const upload = (id: string, reference: string, cookie = customer, image = png, mime = "image/png", transferMethod = "upi") =>
@@ -139,20 +140,20 @@ test("only the booking customer sees payment instructions and only the owner ver
   assert.equal((await state(await f.request(customerPath,{cookie:f.other}),404)).error,"booking_not_found");
   await state(await f.request(customerPath),401);
   await state(await f.quote(id,100_001,f.editor),403);
-  await state(await f.quote(id,1),400);
-  for (const percent of [0, 101, 12.5]) {
-    assert.equal((await state(await f.quote(id,100_001,f.owner,percent),400)).error,"invalid_payment_percent");
+  assert.equal((await state(await f.quote(id,0),400)).error,"invalid_payment_total");
+  for (const amount of [0, -1, 100_002, 12.5]) {
+    assert.equal((await state(await f.quote(id,100_001,f.owner,amount),400)).error,"invalid_deposit_amount");
   }
   for (const badDestination of [
     { payeeName:"Synthetic payee" }, { ...allDestinations, upiId:"upi://not-an-id" },
     { payeeName:"Synthetic payee", bankName:"Incomplete bank" }, { ...allDestinations, qrImage:"ignored-url" },
-  ]) assert.equal((await state(await f.quote(id,100_001,f.owner,35,badDestination),400)).error,"invalid_payment_destinations");
+  ]) assert.equal((await state(await f.quote(id,100_001,f.owner,35_001,badDestination),400)).error,"invalid_payment_destinations");
   assert.equal((await state(await f.update(id,"confirmed"),409)).error,"booking_deposit_not_verified");
   const offer=(await state(await f.quote(id,100_001),200)).payment;
-  assert.deepEqual(offer,{status:"awaiting_payment",totalPaise:100_001,depositPaise:35_001,advancePercent:35});
+  assert.deepEqual(offer,{status:"awaiting_payment",totalPaise:100_001,depositPaise:35_001});
   assert.equal((await state(await f.quote(id,100_000),409)).error,"payment_quote_locked");
-  assert.equal((await state(await f.quote(id,100_001,f.owner,65),409)).error,"payment_quote_locked");
-  assert.equal((await state(await f.quote(id,100_001,f.owner,35,{ ...allDestinations, upiId:"new@fixture" }),409)).error,"payment_quote_locked");
+  assert.equal((await state(await f.quote(id,100_001,f.owner,65_000),409)).error,"payment_quote_locked");
+  assert.equal((await state(await f.quote(id,100_001,f.owner,35_001,{ ...allDestinations, upiId:"new@fixture" }),409)).error,"payment_quote_locked");
   assert.deepEqual((await state(await f.quote(id,100_001),200)).payment,offer);
   const offered=await f.request(customerPath,{cookie:f.customer});
   assert.match(offered.headers.get("cache-control")??"",/no-store/);
@@ -190,8 +191,8 @@ test("only the booking customer sees payment instructions and only the owner ver
   assert.equal(f.sqlite.prepare("SELECT status FROM booking_date_requests WHERE id=?").get(id)?.status,"pending");
   const {id: otherId} = (await state(await f.book(f.other),201)).booking;
   const bankOnly = { payeeName:"Second synthetic payee", bankName:"Transfer bank", accountNumber:"00000000002", ifsc:"TEST0000002" };
-  const secondOffer=await state(await f.quote(otherId,200_000,f.owner,65,bankOnly),200);
-  assert.deepEqual(secondOffer.payment,{status:"awaiting_payment",totalPaise:200_000,depositPaise:130_000,advancePercent:65});
+  const secondOffer=await state(await f.quote(otherId,200_000,f.owner,130_123,bankOnly),200);
+  assert.deepEqual(secondOffer.payment,{status:"awaiting_payment",totalPaise:200_000,depositPaise:130_123});
   const otherPath="/api/customer/bookings/"+otherId+"/payment";
   assert.deepEqual(await state(await f.request(otherPath,{cookie:f.other}),200),{payment:secondOffer.payment,destinations:bankOnly});
   await state(await f.request(otherPath,{cookie:f.customer}),404);
@@ -214,7 +215,7 @@ test("parallel proof requests keep one winner, reopen supports correction, and v
   const f=fixture();t.after(()=>f.sqlite.close());f.deploy();
   const { id } = (await state(await f.book(f.customer),201)).booking;
   const upiOnly={payeeName:"Third synthetic payee",upiId:"third@fixture"};
-  const quote=await state(await f.quote(id,100_000,f.owner,1,upiOnly),200);
+  const quote=await state(await f.quote(id,100_000,f.owner,1000,upiOnly),200);
   assert.equal(quote.payment.depositPaise,1000);
   assert.deepEqual(quote.destinations,upiOnly);
   assert.equal((await state(await f.upload(id,"BANK000003",f.customer,png,"image/png","bank"),400)).error,"payment_method_not_enabled");
@@ -250,4 +251,42 @@ test("proof budget reserves room atomically before 64 simultaneous quotes and re
   assert.equal(f.proofCount(),0);
   await state(await f.update(ids[(failed+1)%65],"rejected"),200);
   await state(await f.quote(ids[failed],100_000),200);
+});
+
+test("owner-only saved receiving profiles normalize details, reject foreign origins and never rewrite sent quotes", async t => {
+  const f=fixture();t.after(()=>f.sqlite.close());
+  const path="/api/admin/booking-payment-profile";
+  const owner2="__Host-gf_admin=owner2";
+  const set = (destinations: unknown, cookie=f.owner, origin?: string | null) => f.request(path,{
+    method:"PUT",cookie,origin,json:{destinations},
+  });
+  await state(await f.request(path,{cookie:f.owner}),503);
+  f.deploy();
+  await state(await f.request(path,{cookie:f.customer}),401);
+  await state(await set(allDestinations,f.editor),403);
+  await state(await f.request(path,{cookie:f.editor}),403);
+  await state(await set(allDestinations,f.customer),401);
+  await state(await set(allDestinations,f.owner,"https://other.example.test"),403);
+  assert.equal((await state(await set(allDestinations,f.owner,null),403)).error,"invalid_origin");
+  assert.equal((await state(await set({payeeName:"Venue",bankName:"incomplete"}),400)).error,"invalid_payment_destinations");
+  assert.equal((await state(await set({...allDestinations,qrUrl:"https://example.test/not-stored"}),400)).error,"invalid_payment_destinations");
+  assert.deepEqual(await state(await f.request(path,{cookie:f.owner}),200),{destinations:null});
+  const initial=await state(await set({...allDestinations,upiId:"STUDIO@FIXTURE",ifsc:"test0000001"}),200);
+  assert.deepEqual(initial.destinations,allDestinations);
+  const saved=await f.request(path,{cookie:f.owner});
+  assert.match(saved.headers.get("cache-control")??"",/private, no-store/);
+  assert.deepEqual((await state(saved,200)).destinations,allDestinations);
+  assert.deepEqual(await state(await f.request(path,{cookie:owner2}),200),{destinations:null});
+  const independent={payeeName:"Another owner",upiId:"other@fixture"};
+  await state(await set(independent,owner2),200);
+  const { id }=(await state(await f.book(f.customer),201)).booking;
+  await state(await f.quote(id,100_001,f.owner,35_001,initial.destinations),200);
+  const newProfile={payeeName:"New name",bankName:"New test bank",accountNumber:"00000000002",ifsc:"TEST0000002"};
+  assert.deepEqual(await state(await set(newProfile),200),{destinations:newProfile});
+  assert.deepEqual(await state(await f.request(path,{cookie:owner2}),200),{destinations:independent});
+  assert.deepEqual((await state(await f.request("/api/customer/bookings/"+id+"/payment",{cookie:f.customer}),200)).destinations,allDestinations);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM booking_payment_profiles").get()?.n,2);
+  await state(await f.request("/api/health",{cookie:f.owner,method:"PUT",json:{destinations:newProfile}}),405);
+  f.disablePayment();
+  await state(await f.request(path,{cookie:f.owner}),503);
 });

@@ -15,7 +15,6 @@ type PaymentRow = {
   status: "awaiting_payment" | "proof_submitted" | "verified";
   total_paise: number;
   deposit_paise: number;
-  advance_percent: number;
   payee_name: string;
   upi_id: string | null;
   bank_name: string | null;
@@ -31,6 +30,7 @@ type PaymentRow = {
 const MAX_PROOF_BYTES = 512 * 1024;
 const MAX_TOTAL_PAISE = 1_000_000_000;
 const PAYMENT_TABLE = "booking_deposit_payments";
+export const BOOKING_PAYMENT_PROFILE_PATH = "/api/admin/booking-payment-profile";
 const PROOF_TYPE = new Set(["image/png", "image/jpeg", "image/webp"]);
 const json = (data: unknown, status = 200) => Response.json(data, {
   status,
@@ -68,7 +68,9 @@ function readDestinations(raw: unknown): PaymentDestinations | null {
   return { payeeName, ...(upiId ? {upiId} : {}), ...(hasBank ? {bankName, accountNumber, ifsc} : {}) };
 }
 
-function quotedDestinations(payment: PaymentRow): PaymentDestinations {
+type DestinationRow = Pick<PaymentRow, "payee_name" | "upi_id" | "bank_name" | "account_number" | "ifsc">;
+
+function quotedDestinations(payment: DestinationRow): PaymentDestinations {
   return {
     payeeName: payment.payee_name,
     ...(payment.upi_id ? { upiId: payment.upi_id } : {}),
@@ -82,9 +84,13 @@ export async function bookingPaymentSchemaReady(db: D1Binding, dateRequestColumn
   const columns = dateRequestColumns ?? new Set((await db.prepare("PRAGMA table_info(booking_date_requests)")
     .all<{ name: string }>()).results?.map(row => row.name));
   if (!columns.has("requires_deposit")) return false;
+  const profiles = new Set((await db.prepare("PRAGMA table_info(booking_payment_profiles)")
+    .all<{ name: string }>()).results?.map(row => row.name));
+  if (!["admin_user_id","payee_name","upi_id","bank_name","account_number","ifsc","updated_at"]
+    .every(column => profiles.has(column))) return false;
   const paymentColumns = new Set((await db.prepare("PRAGMA table_info(" + PAYMENT_TABLE + ")")
     .all<{ name: string }>()).results?.map(row => row.name));
-  if (!["booking_id","total_paise","deposit_paise","advance_percent","payee_name","upi_id","bank_name","account_number","ifsc",
+  if (!["booking_id","total_paise","deposit_paise","payee_name","upi_id","bank_name","account_number","ifsc",
     "status","quote_version","method","reference","proof_key","proof_type","proof_image","verification_id","quoted_by","verified_by","updated_at","verified_at"].every(name => paymentColumns.has(name))) return false;
   const guards = await db.prepare(
     "SELECT COUNT(*) AS n FROM sqlite_schema WHERE (type='trigger' AND name IN " +
@@ -131,18 +137,58 @@ function matchesImageSignature(bytes: Uint8Array, type: string): boolean {
 }
 
 const findPayment = (db: D1Binding, id: string) =>
-  db.prepare("SELECT status,total_paise,deposit_paise,advance_percent,payee_name,upi_id,bank_name,account_number,ifsc," +
+  db.prepare("SELECT status,total_paise,deposit_paise,payee_name,upi_id,bank_name,account_number,ifsc," +
     "quote_version,method,reference,proof_key,proof_type " +
     "FROM booking_deposit_payments WHERE booking_id=?").bind(id).first<PaymentRow>();
 
 function publicPayment(row: PaymentRow) {
   return {
-    status: row.status, totalPaise: row.total_paise, depositPaise: row.deposit_paise, advancePercent: row.advance_percent,
+    status: row.status, totalPaise: row.total_paise, depositPaise: row.deposit_paise,
     ...(row.method ? { method: row.method } : {}), ...(row.reference ? { reference: row.reference } : {}),
   };
 }
 
+async function handleBookingPaymentProfile(request: Request, env: BookingPaymentEnv, url: URL, helpers: PaymentHelpers): Promise<Response> {
+  if (!env.DB) return json({ error: "database_not_configured" }, 503);
+  const owner = await helpers.currentAdmin(request);
+  if (!owner) return json({ error: "unauthorized" }, 401);
+  if (owner.role !== "owner") return json({ error: "forbidden" }, 403);
+  if (request.method !== "GET" && request.method !== "PUT") {
+    const response = json({ error: "method_not_allowed" }, 405);
+    response.headers.set("Allow", "GET, PUT, OPTIONS");
+    return response;
+  }
+  if (request.method === "PUT" && request.headers.get("origin") !== url.origin) {
+    return json({ error: "invalid_origin" }, 403);
+  }
+  if (!bookingPaymentsEnabled(env)) return json({ error: "booking_payments_unavailable" }, 503);
+  const db = env.DB;
+  try {
+    if (!await bookingPaymentSchemaReady(db)) return json({ error: "booking_payments_unavailable" }, 503);
+    if (request.method === "GET") {
+      const profile = await db.prepare(
+        "SELECT payee_name,upi_id,bank_name,account_number,ifsc FROM booking_payment_profiles WHERE admin_user_id=?"
+      ).bind(owner.id).first<DestinationRow>();
+      return json({ destinations: profile ? quotedDestinations(profile) : null });
+    }
+    const body = await helpers.readJson(request);
+    const destinations = readDestinations(body?.destinations);
+    if (!destinations) return json({ error: "invalid_payment_destinations" }, 400);
+    const saved = await db.prepare(
+      "INSERT INTO booking_payment_profiles (admin_user_id,payee_name,upi_id,bank_name,account_number,ifsc) " +
+      "VALUES (?,?,?,?,?,?) ON CONFLICT(admin_user_id) DO UPDATE SET payee_name=excluded.payee_name," +
+      "upi_id=excluded.upi_id,bank_name=excluded.bank_name,account_number=excluded.account_number," +
+      "ifsc=excluded.ifsc,updated_at=datetime('now') RETURNING payee_name,upi_id,bank_name,account_number,ifsc"
+    ).bind(owner.id,destinations.payeeName,destinations.upiId ?? null,
+      destinations.bankName ?? null,destinations.accountNumber ?? null,destinations.ifsc ?? null).first<DestinationRow>();
+    return saved ? json({ destinations: quotedDestinations(saved) }) : json({ error: "payment_profile_unavailable" }, 503);
+  } catch {
+    return json({ error: "payment_profile_unavailable" }, 503);
+  }
+}
+
 export async function handleBookingPayments(request: Request, env: BookingPaymentEnv, url: URL, helpers: PaymentHelpers): Promise<Response | null> {
+  if (url.pathname === BOOKING_PAYMENT_PROFILE_PATH) return handleBookingPaymentProfile(request,env,url,helpers);
   const match = /^\/api\/(customer|admin)\/bookings\/([A-Za-z0-9_-]{1,80})\/payment(?:\/(quote|proof|verify|reopen))?$/.exec(url.pathname);
   if (!match) return null;
   if (!env.DB) return json({ error: "database_not_configured" }, 503);
@@ -195,34 +241,33 @@ export async function handleBookingPayments(request: Request, env: BookingPaymen
     if (action === "quote") {
       const body = await helpers.readJson(request);
       const amount = body?.totalPaise;
-      const advancePercent = body?.advancePercent;
-      if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 2 || amount > MAX_TOTAL_PAISE) {
+      const deposit = body?.depositPaise;
+      if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 1 || amount > MAX_TOTAL_PAISE) {
         return json({ error: "invalid_payment_total" }, 400);
       }
-      if (typeof advancePercent !== "number" || !Number.isInteger(advancePercent) || advancePercent < 1 || advancePercent > 100) {
-        return json({ error: "invalid_payment_percent" }, 400);
+      if (typeof deposit !== "number" || !Number.isSafeInteger(deposit) || deposit < 1 || deposit > amount) {
+        return json({ error: "invalid_deposit_amount" }, 400);
       }
       const destinations = readDestinations(body?.destinations);
       if (!destinations) return json({ error: "invalid_payment_destinations" }, 400);
       if (payment) {
         // A sent quote is immutable: the customer may already have transferred
         // exactly the displayed deposit before providing their screenshot.
-        if (payment.total_paise === amount && payment.advance_percent === advancePercent &&
+        if (payment.total_paise === amount && payment.deposit_paise === deposit &&
             JSON.stringify(quotedDestinations(payment)) === JSON.stringify(destinations)) {
           return json({ ok: true, payment: publicPayment(payment), destinations });
         }
         return json({ error: "payment_quote_locked" }, 409);
       }
       const version = crypto.randomUUID();
-      const deposit = Math.ceil(amount * advancePercent / 100);
       const inserted = await db.prepare(
-        "INSERT INTO booking_deposit_payments (booking_id,total_paise,deposit_paise,advance_percent,payee_name,upi_id,bank_name,account_number,ifsc,quote_version,quoted_by) " +
-        "SELECT id,?,?,?,?,?,?,?,?,?,? FROM booking_date_requests WHERE id=? AND status='pending' ON CONFLICT(booking_id) DO NOTHING RETURNING booking_id"
-      ).bind(amount,deposit,advancePercent,destinations.payeeName,destinations.upiId ?? null,
+        "INSERT INTO booking_deposit_payments (booking_id,total_paise,deposit_paise,payee_name,upi_id,bank_name,account_number,ifsc,quote_version,quoted_by) " +
+        "SELECT id,?,?,?,?,?,?,?,?,? FROM booking_date_requests WHERE id=? AND status='pending' ON CONFLICT(booking_id) DO NOTHING RETURNING booking_id"
+      ).bind(amount,deposit,destinations.payeeName,destinations.upiId ?? null,
         destinations.bankName ?? null,destinations.accountNumber ?? null,destinations.ifsc ?? null,
         version,actor.id,id).first<{booking_id:string}>();
       if (inserted?.booking_id !== id) return json({ error: "payment_quote_locked" }, 409);
-      return json({ ok: true, payment: { status: "awaiting_payment", totalPaise: amount, depositPaise: deposit, advancePercent }, destinations });
+      return json({ ok: true, payment: { status: "awaiting_payment", totalPaise: amount, depositPaise: deposit }, destinations });
     }
     if (action === "proof") {
       if (payment?.status !== "awaiting_payment") return json({ error: "payment_not_awaiting_proof" }, 409);
@@ -260,7 +305,7 @@ export async function handleBookingPayments(request: Request, env: BookingPaymen
         "AND EXISTS (SELECT 1 FROM booking_date_requests WHERE id=? AND status='pending')"
       ).bind(crypto.randomUUID(),id,payment.proof_key,id).run();
       if (reset.meta?.changes !== 1) return json({ error: "payment_state_conflict" }, 409);
-      return json({ ok: true, payment: { status: "awaiting_payment", totalPaise: payment.total_paise, depositPaise: payment.deposit_paise, advancePercent: payment.advance_percent } });
+      return json({ ok: true, payment: { status: "awaiting_payment", totalPaise: payment.total_paise, depositPaise: payment.deposit_paise } });
     }
 
     // Only the owner invokes this after checking the real transfer. A D1 batch

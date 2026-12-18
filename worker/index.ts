@@ -1,4 +1,4 @@
-import { bookingPaymentSchemaReady, handleBookingPayments, bookingPaymentsEnabled, type BookingPaymentEnv } from "./booking-payments.ts";
+import { BOOKING_PAYMENT_PROFILE_PATH, bookingPaymentSchemaReady, handleBookingPayments, bookingPaymentsEnabled, type BookingPaymentEnv } from "./booking-payments.ts";
 import { findBookingService } from "../src/bookingServices.ts";
 import { listReusableMedia, reusableSavedMedia } from "./media-library.ts";
 import { CUSTOMER_PASSWORD_MIN_LENGTH } from "../src/customerPasswordPolicy.ts";
@@ -1214,7 +1214,8 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     }
   }
 
-  if (url.pathname.startsWith("/api/") && !["GET", "POST", "OPTIONS"].includes(request.method)) {
+  if (url.pathname.startsWith("/api/") && !["GET", "POST", "OPTIONS"].includes(request.method) &&
+      !(request.method === "PUT" && url.pathname === BOOKING_PAYMENT_PROFILE_PATH)) {
     const response = json({ error: "method_not_allowed" }, 405);
     response.headers.set("Allow", "GET, POST, OPTIONS");
     return response;

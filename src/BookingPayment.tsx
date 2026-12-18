@@ -1,13 +1,14 @@
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import type {Language} from "./data";
 import {readUpiIdFromPhoto,validPaymentUpiId} from "./bookingPaymentQr";
 import {maxProofBytes,paymentScreenshotTypes,preparePaymentProof,validProofSource} from "./bookingPaymentProof";
 
 type Destinations={upiId?:string;payeeName?:string;bankName?:string;accountNumber?:string;ifsc?:string};
-type Quote={totalPaise:number;advancePercent:number;destinations:Destinations};
-type Payment={advancePercent:number;status:"awaiting_payment"|"proof_submitted"|"verified";totalPaise:number;depositPaise:number;revision?:string;method?:"upi"|"bank";reference?:string};
+type Quote={totalPaise:number;depositPaise:number;destinations:Destinations};
+type Payment={status:"awaiting_payment"|"proof_submitted"|"verified";totalPaise:number;depositPaise:number;revision?:string;method?:"upi"|"bank";reference?:string};
 type PaymentData={payment:Payment|null;destinations?:Destinations};
 type PaymentProps={id:string;bookingStatus:string;language:Language};
+const paymentProfilePath="/api/admin/booking-payment-profile";
 const paymentPanel={marginTop:16,borderTop:"1px solid currentColor",paddingTop:10,overflowWrap:"anywhere"} as const;
 const paymentSummary={cursor:"pointer",paddingBlock:10,fontWeight:700} as const;
 const paymentImage={display:"block",maxWidth:"100%",height:"auto",margin:"8px 0"} as const;
@@ -36,10 +37,9 @@ function usePayment(id:string,side:"admin"|"customer",open:boolean){
   return {endpoint,...state,refresh:()=>reload(v=>v+1)};
 }
 function Money({payment,language}:{payment:Payment;language:Language}){
-  const hi=language==="hi",percent=payment.advancePercent??50;
+  const hi=language==="hi";
   return <p>{hi?"कुल":"Total"}: <strong>{currency(payment.totalPaise,language)}</strong><br/>
-    {percent}% {hi?"एडवांस":"advance"}: <strong>{currency(payment.depositPaise,language)}</strong>
-    {payment.totalPaise*percent%100!==0&&<><br/><small>{hi?"एडवांस को अगले पूरे पैसे तक राउंड किया गया है।":"Advance is rounded up to the nearest paisa."}</small></>}</p>;
+    {hi?"एडवांस":"Advance"}: <strong>{currency(payment.depositPaise,language)}</strong></p>;
 }
 function PaymentOptions({destinations,payment,language}:{destinations:Destinations;payment:Payment;language:Language}){
   const hi=language==="hi", id=destinations.upiId??"", name=destinations.payeeName??"";
@@ -128,16 +128,44 @@ export function AdminBookingPayment({id,bookingStatus,language,onVerified}:Payme
   const hi=language==="hi",t=(en:string,hindi:string)=>hi?hindi:en;
   const [open,setOpen]=useState(false);
   const {endpoint,data,phase,refresh}=usePayment(id,"admin",open);
-  const [total,setTotal]=useState(""),[advancePercent,setAdvancePercent]=useState("50");
+  const [total,setTotal]=useState(""),[advance,setAdvance]=useState("");
   const [useUpi,setUseUpi]=useState(true),[useBank,setUseBank]=useState(false);
   const [payeeName,setPayeeName]=useState(""),[upiId,setUpiId]=useState("");
   const [bankName,setBankName]=useState(""),[accountNumber,setAccountNumber]=useState(""),[ifsc,setIfsc]=useState("");
   const [qrBusy,setQrBusy]=useState(false),[qrNote,setQrNote]=useState<""|"read"|"failed">("");
+  const [settingsOpen,setSettingsOpen]=useState(true);
+  const [profileState,setProfileState]=useState<"loading"|"ready"|"error">("loading");
+  const [profile,setProfile]=useState<Destinations|null>(null);
+  const [savingProfile,setSavingProfile]=useState(false);
+  const [profileNotice,setProfileNotice]=useState<""|"saved"|"invalid"|"error">("");
+  const touchedProfile=useRef(false);
+  const profileRevision=useRef(0);
   const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
   const [checkedRevision,setCheckedRevision]=useState("");
   const [proof,setProof]=useState<{image:Blob;revision:string}|null>(null);
   const [proofPreview,setProofPreview]=useState<{url:string;revision:string}|null>(null);
   const payment=data?.payment;
+  const showingQuote=open&&phase==="ready"&&!payment&&bookingStatus==="pending";
+  const applyProfile=(saved:Destinations)=>{
+    setPayeeName(saved.payeeName??"");setUpiId(saved.upiId??"");
+    setBankName(saved.bankName??"");setAccountNumber(saved.accountNumber??"");setIfsc(saved.ifsc??"");
+    setUseUpi(!!saved.upiId);setUseBank(!!saved.accountNumber);
+  };
+  useEffect(()=>{
+    if(!showingQuote)return;
+    const controller=new AbortController();
+    const startedAtRevision=profileRevision.current;
+    setProfileState("loading");
+    fetch(paymentProfilePath,{credentials:"same-origin",cache:"no-store",signal:controller.signal})
+      .then(async response=>{if(!response.ok)throw new Error();return await response.json() as {destinations:Destinations|null};})
+      .then(({destinations})=>{
+        if(controller.signal.aborted||startedAtRevision!==profileRevision.current)return;
+        setProfile(destinations);setProfileState("ready");
+        if(destinations&&!touchedProfile.current){applyProfile(destinations);setSettingsOpen(false);}
+      })
+      .catch(()=>{if(!controller.signal.aborted&&startedAtRevision===profileRevision.current)setProfileState("error");});
+    return ()=>controller.abort();
+  },[showingQuote]);
   const revision=payment?.revision??"";
   const proofUrl=revision&&proofPreview?.revision===revision?proofPreview.url:"";
   const checked=!!revision&&checkedRevision===revision;
@@ -149,7 +177,7 @@ export function AdminBookingPayment({id,bookingStatus,language,onVerified}:Payme
   },[proof,open,revision]);
   const clearProof=()=>{setProof(null);setProofPreview(null);setCheckedRevision("");};
   const write=async(action:"quote"|"verify"|"reopen",quoteData?:Quote)=>{
-    if(busy||(action!=="quote"&&!revision)||(action==="verify"&&!checked))return;
+    if(busy||savingProfile||(action!=="quote"&&!revision)||(action==="verify"&&!checked))return;
     setBusy(true);setNotice("");
     try{
       const response=await fetch(endpoint+"/"+action,{method:"POST",credentials:"same-origin",cache:"no-store",
@@ -162,7 +190,7 @@ export function AdminBookingPayment({id,bookingStatus,language,onVerified}:Payme
         }
         throw new Error();
       }
-      if(action==="quote"){setTotal("");setPayeeName("");setUpiId("");setBankName("");setAccountNumber("");setIfsc("");}
+      if(action==="quote"){setTotal("");setAdvance("");setPayeeName("");setUpiId("");setBankName("");setAccountNumber("");setIfsc("");}
       clearProof();refresh();
       if(action==="verify")await onVerified();
       else if(action==="reopen")setNotice(t("Customer can now submit proof again.","ग्राहक अब सबूत दोबारा भेज सकता है।"));
@@ -171,25 +199,49 @@ export function AdminBookingPayment({id,bookingStatus,language,onVerified}:Payme
   };
   const quote=(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault();
-    const parts=/^(\d+)(?:\.(\d{1,2}))?$/.exec(total.trim());
-    const paise=parts?Number(parts[1])*100+Number((parts[2]??"").padEnd(2,"0")):0;
-    if(!Number.isSafeInteger(paise)||paise<2||paise>1_000_000_000){
-      setNotice(t("Enter a total from ₹0.02 to ₹1,00,00,000, with up to two digits after the decimal.","कुल कीमत ₹0.02 से ₹1,00,00,000 तक डालें। दशमलव के बाद दो से ज़्यादा अंक न हों।"));return;
+    const parsePaise=(value:string)=>{
+      const parts=/^([\d,]+)(?:\.(\d{1,2}))?$/.exec(value.trim());
+      if(!parts||!/^\d+$|^(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})$/.test(parts[1]))return 0;
+      return Number(parts[1].replaceAll(",",""))*100+Number((parts[2]??"").padEnd(2,"0"));
+    };
+    const paise=parsePaise(total), depositPaise=parsePaise(advance);
+    if(!Number.isSafeInteger(paise)||paise<1||paise>1_000_000_000){
+      setNotice(t("Enter a total from ₹0.01 to ₹1,00,00,000, with up to two digits after the decimal.","कुल कीमत ₹0.01 से ₹1,00,00,000 तक डालें। दशमलव के बाद दो से ज़्यादा अंक न हों।"));return;
     }
-    const percent=Number(advancePercent);
-    if(!/^\d{1,3}$/.test(advancePercent)||percent<1||percent>100){
-      setNotice(t("Enter a whole advance percentage from 1 to 100.","एडवांस के लिए 1 से 100 तक पूरी संख्या डालें।"));return;
+    if(!Number.isSafeInteger(depositPaise)||depositPaise<1||depositPaise>paise){
+      setNotice(t("Enter an advance greater than ₹0 and no more than the total price.","एडवांस ₹0 से ज़्यादा और कुल कीमत से ज़्यादा नहीं होना चाहिए।"));return;
     }
-    const name=payeeName.trim(),upi=upiId.trim(),bank=bankName.trim(),account=accountNumber.trim(),bankCode=ifsc.trim().toUpperCase();
-    if(!name||/[\x00-\x1f\x7f]/.test(name)||(!useUpi&&!useBank)||(useUpi&&!validPaymentUpiId(upi))||(useBank&&(!bank||/[\x00-\x1f\x7f]/.test(bank)||!/^\d{6,22}$/.test(account)||!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankCode)))){
-      setNotice(t("Check the recipient name and chosen payment details.","पैसे पाने वाले का नाम और चुने गए पेमेंट की जानकारी जाँचें।"));return;
+    const destinations=getDestinations();
+    if(!destinations){
+      setSettingsOpen(true);setNotice(t("Check the recipient name and chosen payment details.","पैसे पाने वाले का नाम और चुने गए पेमेंट की जानकारी जाँचें।"));return;
     }
-    const due=currency(Math.ceil(paise*percent/100),language);
+    const due=currency(depositPaise,language);
     if(!window.confirm(t(
-      "Share "+due+" ("+percent+"%) as the advance? The amount and payment details cannot change after you send this.",
-      "एडवांस "+due+" ("+percent+"%) भेजें? भेजने के बाद रकम और पेमेंट की जानकारी नहीं बदल पाएँगे।"
+      "Share "+due+" as the advance? The amount and payment details cannot change after you send this.",
+      "एडवांस "+due+" भेजें? भेजने के बाद रकम और पेमेंट की जानकारी नहीं बदल पाएँगे।"
     )))return;
-    void write("quote",{totalPaise:paise,advancePercent:percent,destinations:{payeeName:name,...(useUpi?{upiId:upi}:{}),...(useBank?{bankName:bank,accountNumber:account,ifsc:bankCode}:{})}});
+    void write("quote",{totalPaise:paise,depositPaise,destinations});
+  };
+  const getDestinations=():Destinations|null=>{
+    const name=payeeName.trim(),upi=upiId.trim().toLowerCase(),bank=bankName.trim(),account=accountNumber.trim(),bankCode=ifsc.trim().toUpperCase();
+    if(!name||/[\x00-\x1f\x7f]/.test(name)||(!useUpi&&!useBank)||(useUpi&&!validPaymentUpiId(upi))||(useBank&&(!bank||/[\x00-\x1f\x7f]/.test(bank)||!/^\d{6,22}$/.test(account)||!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankCode))))return null;
+    return {payeeName:name,...(useUpi?{upiId:upi}:{}),...(useBank?{bankName:bank,accountNumber:account,ifsc:bankCode}:{})};
+  };
+  const currentDestinations=getDestinations();
+  const sameProfile=!!profile&&!!currentDestinations&&(["payeeName","upiId","bankName","accountNumber","ifsc"] as const).every(key=>profile[key]===currentDestinations[key]);
+  const saveProfile=async()=>{
+    if(savingProfile||busy||qrBusy)return;
+    if(!currentDestinations){setSettingsOpen(true);setProfileNotice("invalid");return;}
+    touchedProfile.current=true;
+    profileRevision.current++;
+    setSavingProfile(true);setProfileNotice("");
+    try{
+      const response=await fetch(paymentProfilePath,{method:"PUT",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({destinations:currentDestinations})});
+      const result=await response.json() as {destinations?:Destinations};
+      if(!response.ok||!result.destinations)throw new Error();
+      setProfile(result.destinations);setProfileState("ready");applyProfile(result.destinations);
+      setProfileNotice("saved");setSettingsOpen(false);
+    }catch{setProfileState("error");setProfileNotice("error");}finally{setSavingProfile(false);}
   };
   const importUpiQr=async(file:File)=>{
     if(qrBusy)return;
@@ -241,25 +293,37 @@ export function AdminBookingPayment({id,bookingStatus,language,onVerified}:Payme
             </div>
           </>:payment?<p>{t("Waiting for customer payment proof.","ग्राहक के पेमेंट सबूत का इंतज़ार है।")}</p>:<form className="enquiry-form" onSubmit={quote}>
             <label>{t("Total price (₹)","कुल कीमत (₹)")}<input required inputMode="decimal" value={total} onChange={e=>setTotal(e.target.value)} maxLength={16} placeholder="10000"/></label>
-            <label>{t("Advance (%)","एडवांस (%)")}<input required type="number" min="1" max="100" step="1" inputMode="numeric" value={advancePercent} onChange={e=>setAdvancePercent(e.target.value)}/></label>
-            <label>{t("Recipient name","पैसे पाने वाले का नाम")}<input required value={payeeName} maxLength={100} onChange={e=>setPayeeName(e.target.value)}/></label>
+            <label>{t("Advance amount (₹)","एडवांस की रकम (₹)")}<input required inputMode="decimal" value={advance} onChange={e=>setAdvance(e.target.value)} maxLength={16} placeholder="2000"/></label>
+            <details open={settingsOpen} onToggle={e=>setSettingsOpen(e.currentTarget.open)}>
+              <summary style={paymentSummary}>{sameProfile?t("Saved payment details","सेव की हुई पेमेंट जानकारी"):t("Payment details","पेमेंट की जानकारी")}</summary>
+              <fieldset disabled={savingProfile||busy} onChangeCapture={()=>{touchedProfile.current=true;setProfileNotice("");}} style={{minInlineSize:0,border:0,padding:0,margin:0,display:"grid",gap:10}}>
+            <label>{t("Recipient name","पैसे पाने वाले का नाम")}<input required={settingsOpen} value={payeeName} maxLength={100} onChange={e=>setPayeeName(e.target.value)}/></label>
             <fieldset style={{minInlineSize:0}}><legend>{t("Ways to pay","पेमेंट के तरीके")}</legend>
               <label className="admin-check-row"><input type="checkbox" checked={useUpi} onChange={e=>setUseUpi(e.target.checked)}/> UPI</label>
               <label className="admin-check-row"><input type="checkbox" checked={useBank} onChange={e=>setUseBank(e.target.checked)}/> {t("Bank transfer","बैंक ट्रांसफ़र")}</label>
             </fieldset>
             {useUpi&&<>
-              <label>{t("UPI ID","UPI ID")}<input required value={upiId} maxLength={185} autoCapitalize="none" spellCheck={false} onChange={e=>setUpiId(e.target.value)}/></label>
+              <label>{t("UPI ID","UPI ID")}<input required={settingsOpen} value={upiId} maxLength={185} autoCapitalize="none" spellCheck={false} onChange={e=>setUpiId(e.target.value)}/></label>
               <label>{t("Read UPI ID from a QR photo (optional)","QR फ़ोटो से UPI ID लें (ज़रूरी नहीं)")}<input type="file" accept={paymentScreenshotTypes.join(",")} disabled={qrBusy||busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file)void importUpiQr(file);}}/></label>
               {qrBusy&&<small role="status">{t("Reading QR…","QR पढ़ रहे हैं…")}</small>}
               {qrNote&&<small role="status">{qrNote==="read"?t("Check the UPI ID and recipient name before sending.","भेजने से पहले UPI ID और नाम जाँचें।"):t("Could not read a UPI QR. Enter the UPI ID yourself.","यह UPI QR नहीं पढ़ा गया। UPI ID खुद लिखें।")}</small>}
             </>}
             {useBank&&<>
-              <label>{t("Bank name","बैंक का नाम")}<input required value={bankName} maxLength={100} onChange={e=>setBankName(e.target.value)}/></label>
-              <label>{t("Account number","खाता नंबर")}<input required inputMode="numeric" value={accountNumber} maxLength={22} onChange={e=>setAccountNumber(e.target.value)}/></label>
-              <label>IFSC<input required autoCapitalize="characters" value={ifsc} maxLength={11} onChange={e=>setIfsc(e.target.value)}/></label>
+              <label>{t("Bank name","बैंक का नाम")}<input required={settingsOpen} value={bankName} maxLength={100} onChange={e=>setBankName(e.target.value)}/></label>
+              <label>{t("Account number","खाता नंबर")}<input required={settingsOpen} inputMode="numeric" value={accountNumber} maxLength={22} onChange={e=>setAccountNumber(e.target.value)}/></label>
+              <label>IFSC<input required={settingsOpen} autoCapitalize="characters" value={ifsc} maxLength={11} onChange={e=>setIfsc(e.target.value)}/></label>
             </>}
-            <small>{t("Only this customer sees these payment details. Sending them does not confirm the booking.","पेमेंट की यह जानकारी सिर्फ़ इस ग्राहक को दिखेगी। बुकिंग अभी पक्की नहीं होगी।")}</small>
-            <button className="button button-gold" disabled={busy||qrBusy}>{t("Share advance amount","एडवांस की रकम भेजें")}</button>
+                <small>{t("Save to reuse on future bookings, or leave unsaved to use these details just once. A QR photo stays on this device; only the UPI ID is saved.","आगे की बुकिंग में इस्तेमाल करने के लिए सेव करें। सिर्फ़ इस बुकिंग के लिए सेव न करें। QR फ़ोटो यहीं रहती है, सिर्फ़ UPI ID सेव होती है।")}</small>
+                <button type="button" className="button button-outline" disabled={busy||qrBusy||savingProfile||sameProfile} onClick={()=>void saveProfile()}>{savingProfile?t("Saving…","सेव हो रहा है…"):t("Save for future bookings","आगे की बुकिंग के लिए सेव करें")}</button>
+                {profile&&!sameProfile&&<button type="button" className="button button-outline" onClick={()=>{applyProfile(profile);setProfileNotice("");setSettingsOpen(false);}}>{t("Use saved details instead","सेव की हुई जानकारी इस्तेमाल करें")}</button>}
+              </fieldset>
+            </details>
+            {profileState==="loading"&&<small role="status">{t("Checking saved payment details…","सेव की हुई पेमेंट जानकारी देख रहे हैं…")}</small>}
+            {profileState==="error"&&<small role="status">{t("Saved details could not load. You can enter them here.","सेव की हुई जानकारी नहीं मिली। यहाँ खुद भर सकते हैं।")}</small>}
+            {sameProfile&&<small>{t("Using saved payment details. Enter total price and advance amount, then send.","सेव की हुई पेमेंट जानकारी लगी है। कुल कीमत और एडवांस की रकम भरकर भेजें।")}</small>}
+            {profileNotice&&<small role="status">{profileNotice==="saved"?t("Saved for future bookings.","आगे की बुकिंग के लिए सेव हो गया।"):profileNotice==="invalid"?t("Fill in the payment details before saving.","सेव करने से पहले पेमेंट की जानकारी भरें।"):t("Could not save payment details. No quote was sent.","पेमेंट जानकारी सेव नहीं हो पाई। ग्राहक को रकम नहीं भेजी गई।")}</small>}
+            <small>{t("These details are shared only with this customer when you send the quote. The booking is not confirmed yet.","रकम भेजने पर यह जानकारी सिर्फ़ इस ग्राहक को दिखेगी। बुकिंग अभी पक्की नहीं होगी।")}</small>
+            <button className="button button-gold" disabled={busy||qrBusy||savingProfile}>{t("Share advance amount","एडवांस की रकम भेजें")}</button>
           </form>}
       </>}
       {phase==="ready"&&payment?.status!=="verified"&&<button type="button" className="button button-outline" disabled={busy} onClick={()=>{clearProof();refresh();}}>{t("Refresh payment status","पेमेंट की स्थिति फिर देखें")}</button>}
