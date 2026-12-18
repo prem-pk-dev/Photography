@@ -101,12 +101,9 @@
   min-width:0;box-shadow:var(--layout-depth);border-radius:var(--layout-radius);
 }
 .route-contact .contact-channels a {min-width:0;overflow-wrap:anywhere;}
-.route-book .booking-steps {gap:8px;}
-.route-book .booking-steps li {
-  padding:5px 10px 5px 5px;border:1px solid var(--studio-rule);
-  border-radius:99px;background:var(--studio-surface);
-}
-.route-book .booking-slot:focus-within {outline:2px solid var(--studio-wine);outline-offset:2px;}
+
+
+
 
 .admin-shell {
   --admin-space:clamp(15px,2.35vw,31px);

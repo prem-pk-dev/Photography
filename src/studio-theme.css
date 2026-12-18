@@ -49,8 +49,8 @@
 }
 .admin-shell {--bg:var(--studio-deep);--panel:var(--studio-dark-surface);--panel-2:var(--studio-dark-field);--line:var(--studio-dark-line);--line-soft:var(--studio-dark-line);--text:var(--studio-dark-text);--muted:var(--studio-dark-muted);}
 .admin-shell .brand em,.studio-header .brand em,.studio-footer .brand em {color:var(--gold-bright);}
-.route-book .booking-slot:has(input:checked) {background:var(--studio-gold-soft);border-color:var(--studio-gold-border);}
-.route-book .booking-slot input {accent-color:var(--studio-gold-border);}
+
+
 
 /* The same five-frame storyboard on Services and About. */
 .studio-process {

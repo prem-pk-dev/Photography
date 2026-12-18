@@ -11,6 +11,7 @@ type PaymentProps={id:string;bookingStatus:string;language:Language};
 const paymentProfilePath="/api/admin/booking-payment-profile";
 const paymentPanel={marginTop:16,borderTop:"1px solid currentColor",paddingTop:10,overflowWrap:"anywhere"} as const;
 const paymentSummary={cursor:"pointer",paddingBlock:10,fontWeight:700} as const;
+const paymentStack={display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:12,paddingBlockEnd:4} as const;
 const paymentImage={display:"block",maxWidth:"100%",height:"auto",margin:"8px 0"} as const;
 
 function currency(paise:number,language:Language){
@@ -97,7 +98,7 @@ export function CustomerBookingPayment({id,bookingStatus,language}:PaymentProps)
   };
   return <details className="booking-payment" style={paymentPanel} onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary style={paymentSummary}>{t("Advance payment","एडवांस पेमेंट")}</summary>
-    {open&&<>
+    {open&&<div style={paymentStack}>
       {phase==="loading"?<p role="status">{t("Checking payment…","पेमेंट की स्थिति देख रहे हैं…")}</p>:phase==="error"?
         <button className="button button-outline" type="button" onClick={refresh}>{t("Could not load. Try again","लोड नहीं हुआ। फिर कोशिश करें")}</button>:!payment?
         <p>{bookingStatus==="pending"?t("Wait for Golden Films to share the amount. Don’t pay yet.","पहले Golden Films रकम बताएगा। अभी पैसे न भेजें।"):t("No advance is due here.","यहाँ कोई एडवांस बाकी नहीं है।")}</p>:<>
@@ -120,7 +121,7 @@ export function CustomerBookingPayment({id,bookingStatus,language}:PaymentProps)
           </>}
       </>}
       {phase==="ready"&&<button type="button" className="button button-outline" disabled={busy} onClick={refresh}>{t("Refresh payment status","पेमेंट की स्थिति फिर देखें")}</button>}
-    </>}
+    </div>}
   </details>;
 }
 
@@ -268,7 +269,7 @@ export function AdminBookingPayment({id,bookingStatus,language,onVerified}:Payme
   };
   return <details className="booking-payment" style={paymentPanel} onToggle={e=>{const next=e.currentTarget.open;setOpen(next);if(!next)clearProof();}}>
     <summary style={paymentSummary}>{t("Manage advance","एडवांस तय करें")}</summary>
-    {open&&<>
+    {open&&<div style={paymentStack}>
       {phase==="loading"?<p role="status">{t("Loading payment…","पेमेंट लोड हो रहा है…")}</p>:phase==="error"?
         <button type="button" className="button button-outline" onClick={refresh}>{t("Try again","फिर कोशिश करें")}</button>:<>
         {payment&&<Money payment={payment} language={language}/>}
@@ -328,6 +329,6 @@ export function AdminBookingPayment({id,bookingStatus,language,onVerified}:Payme
       </>}
       {phase==="ready"&&payment?.status!=="verified"&&<button type="button" className="button button-outline" disabled={busy} onClick={()=>{clearProof();refresh();}}>{t("Refresh payment status","पेमेंट की स्थिति फिर देखें")}</button>}
       {notice&&<p role="status">{notice}</p>}
-    </>}
+    </div>}
   </details>;
 }
