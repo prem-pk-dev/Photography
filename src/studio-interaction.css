@@ -19,9 +19,7 @@
   .admin-shell {--studio-form-warning:#ffb2a1;}
 }
 @supports selector(:has(*)) {
-  .route-book .booking-slot:has(input:checked) {
-    box-shadow:inset 3px 0 var(--studio-gold-border);
-  }
+
   .admin-shell .admin-check-row:has(input:checked:not(:disabled)) {
     background:var(--studio-dark-gold-soft);border-radius:7px;
   }
@@ -52,7 +50,7 @@
 }
 @media (forced-colors:active) {
   .site-shell :is(a,button,summary,input,textarea,select):focus-visible {outline-color:Highlight;}
-  .site-shell :is(.filter-chip.active,.admin-studio-nav a[aria-current],.booking-slot:has(input:checked)) {
+  .site-shell :is(.filter-chip.active,.admin-studio-nav a[aria-current]) {
     outline:2px solid Highlight;outline-offset:-2px;
   }
 }

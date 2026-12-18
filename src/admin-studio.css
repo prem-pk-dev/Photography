@@ -178,3 +178,21 @@
 .admin-studio .project-cover-picker { grid-column:1/-1; min-width:0; }
 .admin-studio .project-cover-picker > summary { cursor:pointer; min-height:44px; padding:.72rem .85rem; }
 .admin-studio #project-file-upload { scroll-margin-top:8rem; }
+
+/* Owner controls keep their own spacing, independent of the public theme. */
+.admin-studio :is(.filter-row,.media-draft-actions,.admin-list-actions,.site-assets-shortcuts) {gap:10px;}
+.admin-studio :is(.booking-payment summary,.booking-admin-row > summary,.filter-chip) {min-block-size:44px;align-content:center;}
+.admin-studio .booking-payment fieldset {max-inline-size:100%;min-inline-size:0;}
+.admin-studio .booking-payment input[type="file"] {max-inline-size:100%;}
+.admin-studio :is(.media-feedback,.form-notice,[role="alert"]) {overflow-wrap:anywhere;}
+.admin-studio .form-notice {align-self:stretch;font-size:13px;}
+.admin-studio .booking-admin-row > .filter-row {margin-block:10px 0;}
+@media(max-width:620px) {
+  .admin-studio .admin-studio-nav a {min-height:76px;}
+  .admin-studio .enquiry-form {padding:14px;}
+  .admin-studio .booking-filters {grid-template-columns:minmax(0,1fr);}
+  .admin-studio .admin-list-actions > button {max-inline-size:100%;}
+}
+@media(max-width:390px) {
+  .admin-studio .media-draft-actions {grid-template-columns:minmax(0,1fr);}
+}

@@ -94,9 +94,6 @@
 .route-contact .enquiry-form > label, .route-book .enquiry-form > label,.route-book .booking-filters label { color: var(--ink); font-size: 14px; min-width: 0; }
 .route-contact .enquiry-form :is(input:not([type="checkbox"]),select,textarea),
 .route-book main :is(.enquiry-form,.booking-filters) :is(input:not([type="radio"]),select,textarea) { min-width: 0; width: 100%; min-height: 46px; border: 1px solid #a58b84; border-radius: 7px; background: #fffcf8; color: #302220; color-scheme: light; font-size: 16px; }
-.route-book .booking-slot { background: #f8eee5; border-color: #a58b84; }
-.route-book .booking-slot:has(input:checked) { background: #eedce0; border-color: var(--wine); }
-.route-book .booking-slot-list legend { color: var(--wine-dark); }
 
 @media(max-width: 1030px) { .public-shell .site-header .main-nav a { font-size: 12px; } .route-contact .enquiry-panel .enquiry-form { grid-template-columns: 1fr; } .route-contact .enquiry-form :is(label:nth-child(n+5),button,.form-notice) { grid-column: auto; } }
 @media(max-width: 820px) {
@@ -113,7 +110,6 @@
   .public-home #featured .project-card .project-image { aspect-ratio: 4/3; }
   .public-home .hero h1 { font-size: clamp(56px,14.5vw,76px); }
   .public-home .services-grid,.route-contact .enquiry-panel .enquiry-form { grid-template-columns: 1fr; }
-  .route-contact .enquiry-form :is(label:nth-child(n+5),button,.form-notice) { grid-column: auto; }
   .route-portfolio .category-card-copy h3 { font-size: 16px; }
 }
 .public-shell:is(.route-portfolio,.route-services,.route-about,.route-contact,.route-book) main .section-subtitle { color: var(--muted); }
