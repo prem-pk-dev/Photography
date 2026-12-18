@@ -1,3 +1,4 @@
+import { bookingPaymentSchemaReady, handleBookingPayments, bookingPaymentsEnabled, type BookingPaymentEnv } from "./booking-payments.ts";
 import { findBookingService } from "../src/bookingServices.ts";
 import { listReusableMedia, reusableSavedMedia } from "./media-library.ts";
 import { CUSTOMER_PASSWORD_MIN_LENGTH } from "../src/customerPasswordPolicy.ts";
@@ -16,7 +17,7 @@ interface D1Statement {
   all<T = unknown>(): Promise<D1Result<T>>;
 }
 
-interface D1Binding {
+export interface D1Binding {
   prepare(query: string): D1Statement;
   batch<T = unknown>(statements: D1Statement[]): Promise<D1Result<T>[]>;
 }
@@ -31,7 +32,7 @@ interface R2ObjectBody {
   httpEtag?: string;
 }
 
-interface R2BucketBinding {
+export interface R2BucketBinding {
   put(key: string, value: ReadableStream<Uint8Array> | ArrayBuffer, options?: {
     httpMetadata?: { contentType?: string };
     customMetadata?: Record<string, string>;
@@ -40,8 +41,7 @@ interface R2BucketBinding {
   delete(key: string): Promise<void>;
 }
 
-interface Env {
-  DB?: D1Binding;
+interface Env extends BookingPaymentEnv {
   ASSETS?: StaticAssetsBinding;
   MEDIA_BUCKET?: R2BucketBinding;
   MEDIA_GITHUB_TOKEN?: string;
@@ -432,13 +432,14 @@ async function listBookingRequests(db: D1Binding, filter: { customerId: string }
   const common = ",b.customer_note,b.admin_note,b.status,b.created_at,b.updated_at,";
   const slots = "SELECT b.id,b.service_slug" + common + "s.slot_date,s.starts_at,s.ends_at,'slot' AS request_kind," +
     "s.slot_date AS start_date,s.slot_date AS end_date,s.starts_at AS start_time,s.ends_at AS end_time," +
-    "NULL AS address,NULL AS contact_phone,NULL AS contact_email" +
+    "NULL AS address,NULL AS contact_phone,NULL AS contact_email,0 AS requires_deposit" +
     accountFields + " FROM bookings b JOIN booking_slots s ON s.id=b.slot_id" + accountJoin + where;
   const info = await db.prepare("PRAGMA table_info(" + BOOKING_DATE_REQUEST_TABLE + ")").all<{ name: string }>();
   const hasOptions = (info.results ?? []).some(column => column.name === "service_option");
+  const depositColumn = (info.results ?? []).some(column => column.name === "requires_deposit") ? ",b.requires_deposit" : ",0 AS requires_deposit";
   const rangeService = hasOptions ? "COALESCE(b.service_option,b.service_slug) AS service_slug" : "b.service_slug";
   const ranges = "SELECT b.id," + rangeService + common + "NULL AS slot_date,NULL AS starts_at,NULL AS ends_at,'date_range' AS request_kind," +
-    "b.start_date,b.end_date,b.start_time,b.end_time,b.address,b.contact_phone,b.contact_email" +
+    "b.start_date,b.end_date,b.start_time,b.end_time,b.address,b.contact_phone,b.contact_email" + depositColumn +
     accountFields + " FROM " + BOOKING_DATE_REQUEST_TABLE + " b" + accountJoin + where;
   const order = forCustomer
     ? " ORDER BY created_at DESC,id DESC LIMIT 100"
@@ -454,6 +455,12 @@ async function listBookingRequests(db: D1Binding, filter: { customerId: string }
 }
 
 async function handleBookingApi(request: Request, env: Env, url: URL): Promise<Response | null> {
+  const payment = await handleBookingPayments(request, env, url, {
+    currentAdmin: req => currentAdmin(req,env),
+    currentCustomer: req => currentCustomer(req,env),
+    readJson: readAdminJson,
+  });
+  if (payment) return payment;
   const path = url.pathname;
   const customerPaths = ["/api/customer/register", "/api/customer/login", "/api/customer/session", "/api/customer/logout"];
   if (customerPaths.includes(path)) {
@@ -583,9 +590,12 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
         const id = crypto.randomUUID();
         const fields = "id,customer_id,service_slug,start_date,end_date,start_time,end_time,address,contact_phone,contact_email,customer_note";
         const placeholders = "?,?,?,?,?,?,?,?,?,?,?";
+        const depositRequired = bookingPaymentsEnabled(env) && await bookingPaymentSchemaReady(env.DB);
+        const optionFields = service.option ? ",service_option" : "";
+        const optionValues = service.option ? ",?" : "";
         const write = await env.DB.prepare(
-          "INSERT INTO " + BOOKING_DATE_REQUEST_TABLE + " (" + fields + (service.option ? ",service_option" : "") + ") " +
-          "VALUES (" + placeholders + (service.option ? ",?" : "") + ")"
+          "INSERT INTO " + BOOKING_DATE_REQUEST_TABLE + " (" + fields + optionFields + (depositRequired ? ",requires_deposit" : "") + ") " +
+          "VALUES (" + placeholders + optionValues + (depositRequired ? ",1" : "") + ")"
         ).bind(id,customer.id,service.parent,startDate,endDate,startTime,endTime,address,contactPhone,contactEmail,note,
           ...(service.option ? [service.option] : [])).run();
         if ((write.meta?.changes ?? 0) !== 1) return json({ error: "booking_create_unavailable" }, 503);
@@ -680,6 +690,7 @@ async function handleBookingApi(request: Request, env: Env, url: URL): Promise<R
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
         if (message.includes("UNIQUE constraint failed")) return json({ error: "slot_already_booked" }, 409);
+        if (message.includes("booking_deposit_not_verified")) return json({ error: "booking_deposit_not_verified" }, 409);
         return json({ error: "booking_status_update_unavailable" }, 503);
       }
     }
@@ -1304,14 +1315,16 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       const dateRequestColumns = new Set((dateRequestInfo.results ?? []).map(column => column.name));
       const bookingDateRangeReady = customerBookingReady && BOOKING_DATE_REQUEST_COLUMNS.every(column => dateRequestColumns.has(column));
       const bookingServiceOptions = bookingDateRangeReady && dateRequestColumns.has("service_option");
+      const bookingPayments = bookingDateRangeReady && bookingPaymentsEnabled(env) && await bookingPaymentSchemaReady(env.DB,dateRequestColumns);
       return json({
         status: "ok",
         readiness: "ready",
         schema: "legacy-compatible",
-        capabilities: { customerBooking: customerBookingReady, bookingDateRange: bookingDateRangeReady, bookingServiceOptions },
+        capabilities: { customerBooking: customerBookingReady, bookingDateRange: bookingDateRangeReady, bookingServiceOptions, bookingPayments },
         disabledFeatures: [
           ...(customerBookingReady ? [] : ["customer_booking"]),
           ...(bookingDateRangeReady ? [] : ["booking_date_range"]),
+          ...(bookingPayments ? [] : ["booking_payments"]),
         ],
       });
     } catch {

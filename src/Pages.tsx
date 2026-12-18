@@ -1,3 +1,4 @@
+import {AdminBookingPayment,CustomerBookingPayment} from "./BookingPayment";
 import { baseBookingServices as bookingServices, specificBookingServices } from "./bookingServices";
 import {useSiteLanguage} from "./SiteLanguage";
 import {PhotoTrigger} from "./PhotoViewer";
@@ -1676,7 +1677,7 @@ function AdminDashboardPage() {
       {visited.includes("admin-page-content") && <section id="admin-page-content" aria-labelledby="nav-admin-page-content" hidden={panel !== "admin-page-content"}><AdminSecondaryContentEditor canPublish={adminRole === "owner"} /></section>}
       {visited.includes("admin-site-assets") && <section id="admin-site-assets" aria-labelledby="nav-admin-site-assets" hidden={panel !== "admin-site-assets"}><AdminVisualAssets canPublish={adminRole === "owner"} /></section>}
       {visited.includes("asset-upload") && <section id="asset-upload" aria-labelledby="nav-asset-upload" hidden={panel !== "asset-upload"}><AdminPortfolioManager canPublish={adminRole === "owner"} /></section>}
-      {visited.includes("admin-bookings") && <section aria-labelledby="nav-admin-bookings" hidden={panel !== "admin-bookings"}><AdminBookingManager /></section>}
+      {visited.includes("admin-bookings") && <section aria-labelledby="nav-admin-bookings" hidden={panel !== "admin-bookings"}><AdminBookingManager canManagePayments={adminRole === "owner"} /></section>}
       {visited.includes("admin-enquiries") && <section id="admin-enquiries" aria-labelledby="nav-admin-enquiries" hidden={panel !== "admin-enquiries"} className="admin-content-surface">
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           <div><p className="eyebrow"><span/>PRIVATE CUSTOMER DATA</p><h2 style={{ margin: 0 }}>Project Enquiries</h2></div>
@@ -1731,7 +1732,7 @@ type CustomerBooking = {
   slot_date: string | null; starts_at: string | null; ends_at: string | null; created_at: string;
   request_kind?: "date_range" | "slot"; start_date?: string | null; end_date?: string | null;
   start_time?: string | null; end_time?: string | null;
-  address?: string | null; contact_phone?: string | null; contact_email?: string | null;
+  address?: string | null; contact_phone?: string | null; contact_email?: string | null; requires_deposit?: number;
 };
 function bookingServiceLabel(slug: string, language: "en" | "hi") {
   return [...bookingServices, ...specificBookingServices].find(([service]) => service === slug)?.[language === "hi" ? 2 : 1] ?? slug;
@@ -1762,6 +1763,7 @@ function CustomerBookingPage() {
   const [password,setPassword] = useState("");
   const [service,setService] = useState("photography");
   const [expandedServices,setExpandedServices] = useState(false);
+  const [bookingPaymentsReady,setBookingPaymentsReady]=useState(false);
   const [duration,setDuration] = useState<"one"|"multiple">("one");
   const [requestSent,setRequestSent] = useState(false);
   const [startDate,setStartDate] = useState("");
@@ -1813,7 +1815,7 @@ function CustomerBookingPage() {
     setBookingState("loading");
     fetch("/api/ready",{cache:"no-store",signal:controller.signal})
       .then(async r=>r.ok?await r.json():null)
-      .then(d=>{if(!controller.signal.aborted){setBookingState(d?.capabilities?.bookingDateRange===true?"ready":"unavailable");setExpandedServices(d?.capabilities?.bookingServiceOptions===true);}})
+      .then(d=>{if(!controller.signal.aborted){setBookingState(d?.capabilities?.bookingDateRange===true?"ready":"unavailable");setExpandedServices(d?.capabilities?.bookingServiceOptions===true);setBookingPaymentsReady(d?.capabilities?.bookingPayments===true);}})
       .catch(()=>{if(!controller.signal.aborted)setBookingState("unavailable");})
       .finally(()=>window.clearTimeout(timeout));
     return ()=>{window.clearTimeout(timeout);controller.abort();};
@@ -1917,7 +1919,7 @@ function CustomerBookingPage() {
         </form>
         {bookingState==="loading"&&<div className="booking-progress" role="status"><span aria-hidden="true"/>{t("Checking booking service…","बुकिंग सेवा जाँची जा रही है…")}</div>}
         {bookingState==="unavailable"&&<div className="booking-empty" role="status"><p>{unavailableCopy.description}</p><a className="text-link" href={localizedPath(availabilityPath,language)}>{t("Contact Golden Films","Golden Films से संपर्क करें")} <ArrowRight size={15}/></a><button type="button" className="button button-outline" onClick={()=>setReadinessVersion(n=>n+1)}>{t("Retry","फिर कोशिश करें")}</button></div>}
-        {requestSent&&<p className="form-notice" role="status" style={customerBookingNoticeStyle}><strong>{t("Request sent","रिक्वेस्ट भेज दी गई")}</strong><br/>{t("Not confirmed yet. Check Booking status for our reply.","बुकिंग अभी पक्की नहीं है। जवाब नीचे बुकिंग की स्थिति में देखें।")}</p>}
+        {requestSent&&<p className="form-notice" role="status" style={customerBookingNoticeStyle}><strong>{t("Request sent","रिक्वेस्ट भेज दी गई")}</strong><br/>{bookingPaymentsReady?t("Not confirmed yet. Wait for the advance amount under Booking status before paying.","बुकिंग अभी पक्की नहीं है। नीचे बुकिंग की स्थिति में रकम दिखे, तभी एडवांस भेजें।"):t("Not confirmed yet. Check Booking status for our reply.","बुकिंग अभी पक्की नहीं है। जवाब नीचे बुकिंग की स्थिति में देखें।")}</p>}
         {bookingNotice&&<p className="form-notice" role="status" style={customerBookingNoticeStyle}>{bookingNotice}</p>}
       </section>
       <section className="service-card booking-card" id="booking-account" aria-labelledby="account-heading">
@@ -1936,6 +1938,7 @@ function CustomerBookingPage() {
         </>:<><div className="booking-account-heading"><h2 id="account-heading">{customer.full_name}</h2><button type="button" className="button button-outline" disabled={busy} onClick={logout}>{t("Sign out","साइन आउट")}</button></div>
           <p className="section-subtitle">{t("Signed in. You can edit the phone and email for this event before submitting.","साइन इन है। भेजने से पहले इस इवेंट का मोबाइल नंबर और ईमेल बदल सकते हैं।")}</p>
         </>}
+        {bookingPaymentsReady&&<small>{t("Your account details and payment screenshot are not public.","आपके खाते की जानकारी और पेमेंट स्क्रीनशॉट सार्वजनिक नहीं हैं।")}</small>}
         {accountNotice&&<p className="form-notice" role="status" style={customerBookingNoticeStyle}>{accountNotice}</p>}
       </section>
     </div>
@@ -1948,12 +1951,13 @@ function CustomerBookingPage() {
         <span className={"booking-status status-"+b.status}>{bookingStatus[b.status]?.[hi?1:0]??b.status}</span><h3>{bookingDateLabel(b,language)}</h3><p>{bookingServiceLabel(b.service_slug,language)}</p>
         {b.request_kind==="date_range"?<p>{b.address}</p>:b.starts_at&&b.ends_at&&<p>{slotTimeLabel(b.starts_at,b.ends_at,language)}</p>}
         {b.admin_note&&<p>{b.admin_note}</p>}
+        {bookingPaymentsReady&&b.requires_deposit===1&&["pending","confirmed","completed"].includes(b.status)&&<CustomerBookingPayment id={b.id} bookingStatus={b.status} language={language}/>}
       </article>)}</div>}
     </section>}
   </SiteFrame>;
 }
 
-function AdminBookingManager() {
+function AdminBookingManager({canManagePayments}:{canManagePayments:boolean}) {
   const language=useSiteLanguage(), hi=language==="hi";
   const t=(en:string,hindi:string)=>hi?hindi:en;
   const [bookings,setBookings]=useState<Array<CustomerBooking & {full_name:string;email:string;phone:string}>>([]);
@@ -1965,6 +1969,7 @@ function AdminBookingManager() {
   const [setup,setSetup]=useState<"checking"|"ready"|"pending"|"unavailable">("checking");
   const [view,setView]=useState<"pending"|"all">("pending");
   const [legacyOpen,setLegacyOpen]=useState(false);
+  const [bookingPaymentsReady,setBookingPaymentsReady]=useState(false);
   const [legacyState,setLegacyState]=useState<"loading"|"ready"|"error">("loading");
   const appendError=(code:string)=>({
     booking_state_conflict:t("This request changed. Refresh and review it again.","यह अनुरोध बदल गया है। रिफ्रेश करके फिर देखें।"),
@@ -1993,9 +1998,10 @@ function AdminBookingManager() {
     try{
       const r=await fetch("/api/ready",{cache:"no-store",signal});
       if(!r.ok)throw new Error();
-      const data=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean;bookingDateRange?:boolean}};
+      const data=await r.json() as {readiness?:string;capabilities?:{customerBooking?:boolean;bookingDateRange?:boolean;bookingPayments?:boolean}};
       if(data.readiness!=="ready")throw new Error();
       if(signal?.aborted)return;
+      setBookingPaymentsReady(data.capabilities?.bookingPayments===true);
       if(data.capabilities?.customerBooking!==true&&data.capabilities?.bookingDateRange!==true){setSetup("pending");return;}
       await reload(signal);
       if(!signal?.aborted)setSetup("ready");
@@ -2057,8 +2063,10 @@ function AdminBookingManager() {
         <p><strong>{t("Email","ईमेल")}: </strong>{b.contact_email||b.email}<br/><strong>{t("Mobile","मोबाइल")}: </strong>{b.contact_phone||b.phone}</p>
         {b.customer_note&&<p>{b.customer_note}</p>}
         {b.admin_note&&<p><strong>{t("Previous response","पिछला जवाब")}: </strong>{b.admin_note}</p>}
+        {bookingPaymentsReady&&b.requires_deposit===1&&b.status==="pending"&&!canManagePayments&&<p>{t("The owner must verify the advance before confirming.","बुकिंग पक्की करने से पहले मालिक एडवांस की जाँच करेंगे।")}</p>}
+        {bookingPaymentsReady&&b.requires_deposit===1&&canManagePayments&&["pending","confirmed","completed"].includes(b.status)&&<AdminBookingPayment id={b.id} bookingStatus={b.status} language={language} onVerified={async()=>{await reload();setView("all");setMessage(t("Payment verified and booking confirmed.","पेमेंट की जाँच हो गई। बुकिंग पक्की है।"));}}/>}
         {["pending","confirmed"].includes(b.status)&&<><label className="enquiry-form">{t("Customer-visible response","ग्राहक को दिखने वाला जवाब")}<input disabled={!!active} value={notes[b.id]??""} onChange={e=>{const value=e.target.value;setNotes(previous=>({...previous,[b.id]:value}));}} maxLength={1000} placeholder={t("Optional note","वैकल्पिक नोट")}/></label>
-        <div className="filter-row">{b.status==="pending"?<><button type="button" className="button button-gold" disabled={!!active} onClick={()=>void change(b.id,"confirmed")}>{t("Approve booking","बुकिंग मंज़ूर करें")}</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"rejected")}>{t("Decline","अस्वीकार करें")}</button></>:<><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"completed")}>{t("Mark complete","पूरी हुई चिह्नित करें")}</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"cancelled")}>{t("Cancel booking","बुकिंग रद्द करें")}</button></>}</div></>}
+        <div className="filter-row">{b.status==="pending"?<>{b.requires_deposit!==1&&<button type="button" className="button button-gold" disabled={!!active} onClick={()=>void change(b.id,"confirmed")}>{t("Approve booking","बुकिंग मंज़ूर करें")}</button>}<button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"rejected")}>{t("Decline","अस्वीकार करें")}</button></>:<><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"completed")}>{t("Mark complete","पूरी हुई चिह्नित करें")}</button><button type="button" className="button button-outline" disabled={!!active} onClick={()=>void change(b.id,"cancelled")}>{t("Cancel booking","बुकिंग रद्द करें")}</button></>}</div></>}
       </article>)}
       <details className="service-card booking-admin-row" open={legacyOpen} onToggle={e=>setLegacyOpen(e.currentTarget.open)}>
         <summary>{t("Legacy time slots","पुराने टाइम स्लॉट")}</summary>
